@@ -61,7 +61,7 @@ Download `FolderMap-Portable-x.x.x.exe` from [Releases](../../releases) and run 
 Requirements: [Node.js](https://nodejs.org) 18+ and [Git](https://git-scm.com) (Git is needed for the clone feature and git status).
 
 ```bash
-git clone https://github.com/<your-username>/foldermap.git
+git clone https://github.com/amjedaltamimi/foldermap.git
 cd foldermap
 npm install
 npm start
@@ -144,7 +144,7 @@ The installer and portable `.exe` are written to `dist/`.
 </div>
 
 ```bash
-git clone https://github.com/<your-username>/foldermap.git
+git clone https://github.com/amjedaltamimi/foldermap.git
 cd foldermap
 npm install
 npm start
