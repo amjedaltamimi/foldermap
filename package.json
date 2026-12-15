@@ -1,0 +1,64 @@
+{
+  "name": "foldermap",
+  "version": "1.0.0",
+  "description": "A live, visual map of any project's folder structure: tree and mind-map views, real-time change badges, 1200+ file icons, GitHub cloning.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable",
+    "pack": "electron-builder --win --dir"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "chokidar": "^3.6.0",
+    "material-icon-theme": "^5.41.0"
+  },
+  "productName": "FolderMap",
+  "author": "amjed_tam",
+  "build": {
+    "appId": "com.foldermap.app",
+    "productName": "FolderMap",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png",
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "FolderMap",
+      "include": "build/installer.nsh",
+      "artifactName": "FolderMap-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "FolderMap-Portable-${version}.exe"
+    }
+  },
+  "keywords": [
+    "electron",
+    "file-explorer",
+    "folder-structure",
+    "mind-map",
+    "file-watcher",
+    "developer-tools"
+  ]
+}
