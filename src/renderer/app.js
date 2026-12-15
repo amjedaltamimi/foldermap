@@ -35,14 +35,15 @@ function fmtSize(b) {
 }
 function ago(t) {
   const s = Math.max(0, (Date.now() - t) / 1000);
-  if (s < 8) return 'هلّق';
-  if (s < 60) return `قبل ${Math.floor(s)} ث`;
-  if (s < 3600) return `قبل ${Math.floor(s / 60)} د`;
-  if (s < 86400) return `قبل ${Math.floor(s / 3600)} س`;
-  return new Date(t).toLocaleDateString('ar');
+  if (s < 8) return 'just now';
+  if (s < 60) return `${Math.floor(s)}s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return new Date(t).toLocaleDateString('en-GB');
 }
-const fmtDate = (t) => (t ? `<bdi dir="ltr">${new Date(t).toLocaleString('en-GB')}</bdi>` : '—');
-const bsz = (b) => `<bdi dir="ltr">${fmtSize(b)}</bdi>`; // keeps "3.2 KB" readable inside Arabic text
+const fmtDate = (t) => (t ? new Date(t).toLocaleString('en-GB') : '—');
+const bsz = (b) => fmtSize(b);
+const plural = (n, word) => `${(n ?? 0).toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
 function toast(msg, kind = '') {
   const el = document.createElement('div');
   el.className = 'toast ' + kind; el.textContent = msg;
@@ -225,29 +226,29 @@ function renderActivity() {
   if (currentTab() !== 'activity' || !panelOpen()) return;
   S.unseen = 0; c.classList.add('hidden'); updatePanelDot();
   const el = $('#tab-activity');
-  if (!S.root) { el.innerHTML = '<div class="empty">افتح مشروع عشان تشوف النشاط</div>'; return; }
-  const kText = { added: 'انضاف', modified: 'تعدّل', deleted: 'انحذف' };
-  let h = `<div class="act-tools"><b>التغييرات الحيّة</b><span class="spacer"></span><button class="btn small" id="actClear">مسح</button></div>`;
+  if (!S.root) { el.innerHTML = '<div class="empty">Open a project to see its activity</div>'; return; }
+  const kText = { added: 'added', modified: 'modified', deleted: 'deleted' };
+  let h = `<div class="act-tools"><b>Live changes</b><span class="spacer"></span><button class="btn small" id="actClear">Clear</button></div>`;
   if (S.since) {
     const s = S.since;
     const tot = s.added.length + s.removed.length + s.modified.length;
-    h += `<div class="since"><h4>منذ آخر مرة فتحت المشروع <span class="at" style="color:var(--faint);font-weight:400">(${ago(s.at)})</span></h4>`;
-    if (!tot) h += `<div class="note" style="padding:4px;text-align:right">ما في ولا تغيير 👌</div>`;
+    h += `<div class="since"><h4>Since you last opened this project <span class="at" style="color:var(--faint);font-weight:400">(${ago(s.at)})</span></h4>`;
+    if (!tot) h += `<div class="note" style="padding:4px;text-align:left">No changes 👌</div>`;
     else {
-      h += `<div class="chips"><span class="chip added">+${s.added.length} جديد</span><span class="chip modified">~${s.modified.length} معدّل</span><span class="chip deleted">−${s.removed.length} محذوف</span></div>`;
+      h += `<div class="chips"><span class="chip added">+${s.added.length} new</span><span class="chip modified">~${s.modified.length} modified</span><span class="chip deleted">−${s.removed.length} deleted</span></div>`;
       const items = [...s.added.map((x) => ({ ...x, k: 'added' })), ...s.modified.map((x) => ({ ...x, k: 'modified' })), ...s.removed.map((x) => ({ ...x, k: 'deleted' }))].slice(0, 60);
       h += items.map((a) => actRow(a, kText[a.k], '')).join('');
     }
     h += `</div>`;
   }
-  if (!S.activity.length) h += `<div class="empty">لسا ما صار ولا تغيير…<br>أي ملف بينضاف أو بيتعدّل أو بينحذف رح يبيّن هون لحظتها.</div>`;
-  else h += S.activity.map((a) => actRow(a, kText[a.k] + (a.extra ? ` (+${a.extra} جوّاه)` : '') + (a.n > 1 ? ` ×${a.n}` : ''), ago(a.at))).join('');
+  if (!S.activity.length) h += `<div class="empty">No changes yet…<br>Any file that's added, modified or deleted will show up here instantly.</div>`;
+  else h += S.activity.map((a) => actRow(a, kText[a.k] + (a.extra ? ` (+${a.extra} inside)` : '') + (a.n > 1 ? ` ×${a.n}` : ''), ago(a.at))).join('');
   el.innerHTML = h;
   $('#actClear')?.addEventListener('click', () => { S.activity = []; S.since = null; renderActivity(); });
   el.querySelectorAll('.act').forEach((row) => row.addEventListener('click', () => {
     const r = row.dataset.r;
     if (S.nodes.has(r)) { revealPath(parentRel(r)); select(r, true); }
-    else toast('العنصر هاد مش موجود هلّق');
+    else toast('That item no longer exists');
   }));
 }
 function actRow(a, label, time) {
@@ -291,14 +292,14 @@ function renderTree() {
     for (let d = 1; d <= depth; d++) guides += `<i class="guide" style="left:${(d - 1) * 18 + 19}px"></i>`;
     let name = esc(n.name);
     if (q) { const at = n.name.toLowerCase().indexOf(q); if (at >= 0) name = esc(n.name.slice(0, at)) + '<mark>' + esc(n.name.slice(at, at + q.length)) + '</mark>' + esc(n.name.slice(at + q.length)); }
-    const badge = b ? `<span class="badge ${b.k}">${{ added: 'جديد', modified: 'تعدّل', deleted: 'انحذف' }[b.k]} · ${ago(b.at)}</span>` : '';
-    const fresh = isDir && !open && n.agg.fresh ? `<span class="fresh" title="عناصر جديدة/معدّلة جوّا">${n.agg.fresh}</span>` : '';
+    const badge = b ? `<span class="badge ${b.k}">${{ added: 'new', modified: 'modified', deleted: 'deleted' }[b.k]} · ${ago(b.at)}</span>` : '';
+    const fresh = isDir && !open && n.agg.fresh ? `<span class="fresh" title="New or modified items inside">${n.agg.fresh}</span>` : '';
     const g = S.git.files[n.r];
-    const gitEl = g ? `<span class="git g-${g}" title="git">${g}</span>` : isDir && n.agg.gitDirty ? `<span class="gitdot" title="فيه تغييرات git جوّا"></span>` : '<span class="git"></span>';
-    const meta = n.ig ? 'مُتجاهَل' : isDir ? `<bdi>${n.agg.files}</bdi> ملف · ${bsz(n.agg.size)}` : bsz(n.s);
+    const gitEl = g ? `<span class="git g-${g}" title="git">${g}</span>` : isDir && n.agg.gitDirty ? `<span class="gitdot" title="Uncommitted git changes inside"></span>` : '<span class="git"></span>';
+    const meta = n.ig ? 'ignored' : isDir ? `${plural(n.agg.files, 'file')} · ${fmtSize(n.agg.size)}` : fmtSize(n.s);
     html += `<div class="${cls}" data-i="${i}" style="top:${i * ROW_H}px;padding-left:${depth * 18 + 8}px" title="${esc(n.r || S.root)}">${guides}` +
       `<span class="twisty ${open ? 'open' : ''}">${isDir && !n.ig ? '▶' : ''}</span><img class="ic" src="${iconFor(n)}" draggable="false">` +
-      `<span class="name">${name}</span>${badge}${fresh}<span class="meta" dir="rtl">${meta}</span>${gitEl}</div>`;
+      `<span class="name">${name}</span>${badge}${fresh}<span class="meta">${meta}</span>${gitEl}</div>`;
   }
   treeInner.innerHTML = html;
 }
@@ -365,7 +366,7 @@ function renderMap() {
     const cls = ['mnode', isDir ? 'dir' : 'file', n.r === '' ? 'root' : '', n.r === S.selected ? 'sel' : '', n.ig ? 'ignored' : '', b ? b.k : '', b && b.k === 'added' && now - b.at < 4000 ? 'pulse' : ''].join(' ');
     const kidsCount = isDir && !p.open && n.kids.length ? `<span class="kids">${n.agg.files + n.agg.dirs}</span>` : '';
     const fresh = isDir && !p.open && n.agg.fresh ? `<span class="fresh">${n.agg.fresh}</span>` : '';
-    const badge = b ? `<span class="badge ${b.k}">${{ added: 'جديد', modified: 'تعدّل', deleted: 'انحذف' }[b.k]}</span>` : '';
+    const badge = b ? `<span class="badge ${b.k}">${{ added: 'new', modified: 'modified', deleted: 'deleted' }[b.k]}</span>` : '';
     const g = S.git.files[n.r];
     const tg = isDir && n.kids.length && !n.ig ? `<span class="tg">${p.open ? '−' : '+'}</span>` : '';
     html += `<div class="${cls}" data-r="${esc(n.r)}" title="${esc(n.r || S.root)}"><img src="${iconFor(n)}" draggable="false"><span class="lbl">${esc(n.name)}</span>${kidsCount}${fresh}${badge}${g ? `<span class="git g-${g}">${g}</span>` : ''}${tg}</div>`;
@@ -461,7 +462,7 @@ function setMapDir(d) {
   S.settings.mapDir = d;
   window.fm.saveSettings({ mapDir: d });
   $('#mapDir').textContent = d === 'v' ? '⇄' : '⇅';
-  $('#mapDir').title = (d === 'v' ? 'خليها من اليسار لليمين' : 'خليها من فوق لتحت') + ' (Ctrl+L)';
+  $('#mapDir').title = (d === 'v' ? 'Switch to left → right' : 'Switch to top → bottom') + ' (Ctrl+L)';
   mapState.fitPending = true;
   if (S.view !== 'map') setView('map'); else invalidate();
 }
@@ -539,7 +540,7 @@ function expandAll(rel = '') {
   let count = 0;
   const walk = (x) => { if (x.t !== 'd' || x.ig) return; S.expanded.add(x.r); count++; x.kids.forEach(walk); };
   walk(n);
-  if (count > 3000) toast(`فتحت ${count} مجلد — ممكن يصير بطيء شوي`);
+  if (count > 3000) toast(`Expanded ${count} folders, this may be a little slow`);
   mapState.fitPending = true;
   invalidate();
 }
@@ -588,33 +589,33 @@ function showCtx(n, x, y) {
   const add = (label, fn, opts = {}) => items.push({ label, fn, ...opts });
   const sep = () => items.push({ sep: true });
   if (n.t === 'f') {
-    add('فتح بالبرنامج الافتراضي', () => openDefault(n), { k: 'Enter', icon: iconFor(n) });
+    add('Open with default app', () => openDefault(n), { k: 'Enter', icon: iconFor(n) });
     const apps = appsFor(n);
-    if (apps.length) { sep(); items.push({ head: 'فتح باستخدام' }); apps.forEach((a) => add(a.name, () => safe(() => window.fm.openWithApp(abs, a.path)), { icon: appIcon(a) })); }
-    add('اختيار برنامج آخر…', () => safe(() => window.fm.openWithDialog(abs)));
+    if (apps.length) { sep(); items.push({ head: 'Open with' }); apps.forEach((a) => add(a.name, () => safe(() => window.fm.openWithApp(abs, a.path)), { icon: appIcon(a) })); }
+    add('Choose another app…', () => safe(() => window.fm.openWithDialog(abs)));
   } else {
-    if (!n.ig) add(S.expanded.has(n.r) ? 'طي' : 'فتح المجلد', () => toggle(n.r), { icon: iconFor(n) });
-    if (!n.ig) add('فتح كل اللي جوّاه', () => expandAll(n.r));
+    if (!n.ig) add(S.expanded.has(n.r) ? 'Collapse' : 'Expand', () => toggle(n.r), { icon: iconFor(n) });
+    if (!n.ig) add('Expand everything inside', () => expandAll(n.r));
     const apps = appsFor(n);
-    if (apps.length) { sep(); apps.forEach((a) => add('فتح المجلد بـ ' + a.name, () => safe(() => window.fm.openWithApp(abs, a.path)), { icon: appIcon(a) })); }
-    add('فتح في مستكشف الملفات', () => safe(() => window.fm.openDefault(abs)), { icon: S.icons.url('folder') });
+    if (apps.length) { sep(); apps.forEach((a) => add('Open folder in ' + a.name, () => safe(() => window.fm.openWithApp(abs, a.path)), { icon: appIcon(a) })); }
+    add('Open in File Explorer', () => safe(() => window.fm.openDefault(abs)), { icon: S.icons.url('folder') });
   }
   sep();
-  if (n.t === 'f') add('إظهار في مستكشف الملفات', () => window.fm.reveal(abs));
-  add('فتح Terminal هون', () => safe(() => window.fm.openTerminal(dir)), { icon: S.icons.url('console') });
+  if (n.t === 'f') add('Show in File Explorer', () => window.fm.reveal(abs));
+  add('Open terminal here', () => safe(() => window.fm.openTerminal(dir)), { icon: S.icons.url('console') });
   if (n.t === 'd' && !n.ig) {
     sep();
-    add('ملف جديد…', () => createPrompt(n, false));
-    add('مجلد جديد…', () => createPrompt(n, true));
+    add('New file…', () => createPrompt(n, false));
+    add('New folder…', () => createPrompt(n, true));
   }
   sep();
-  add('نسخ المسار الكامل', () => safe(() => window.fm.copy(abs), 'انتسخ المسار'));
-  add('نسخ المسار النسبي', () => safe(() => window.fm.copy(n.r || '.'), 'انتسخ المسار'));
-  add('نسخ الاسم', () => safe(() => window.fm.copy(n.name), 'انتسخ الاسم'));
+  add('Copy full path', () => safe(() => window.fm.copy(abs), 'Path copied'));
+  add('Copy relative path', () => safe(() => window.fm.copy(n.r || '.'), 'Path copied'));
+  add('Copy name', () => safe(() => window.fm.copy(n.name), 'Name copied'));
   if (n.r !== '') {
     sep();
-    add('إعادة تسمية…', () => renamePrompt(n), { k: 'F2' });
-    add('حذف (لسلة المحذوفات)', () => deletePrompt(n), { k: 'Del', danger: true });
+    add('Rename…', () => renamePrompt(n), { k: 'F2' });
+    add('Delete (to Recycle Bin)', () => deletePrompt(n), { k: 'Del', danger: true });
   }
   ctx.innerHTML = `<div class="mh path" title="${esc(abs)}">${esc(n.r || S.root)}</div><div class="sep"></div>` + items.map((it, i) =>
     it.sep ? '<div class="sep"></div>' : it.head ? `<div class="mh">${it.head}</div>` :
@@ -639,7 +640,7 @@ function modal(html, onMount) {
 }
 $('#modal').addEventListener('mousedown', (e) => { if (e.target.id === 'modal' && !S.cloning) $('#modal').classList.add('hidden'); });
 function prompt2(title, value, okLabel, onOk, selectUntilDot) {
-  modal(`<h3>${esc(title)}</h3><input type="text" id="pIn" dir="ltr" value="${esc(value)}"><div class="btns"><button class="btn primary" id="pOk">${okLabel}</button><button class="btn" id="pCancel">إلغاء</button></div>`, (box, close) => {
+  modal(`<h3>${esc(title)}</h3><input type="text" id="pIn" value="${esc(value)}"><div class="btns"><button class="btn primary" id="pOk">${okLabel}</button><button class="btn" id="pCancel">Cancel</button></div>`, (box, close) => {
     const inp = box.querySelector('#pIn');
     inp.focus();
     const dot = value.lastIndexOf('.');
@@ -651,24 +652,24 @@ function prompt2(title, value, okLabel, onOk, selectUntilDot) {
   });
 }
 function renamePrompt(n) {
-  prompt2('إعادة تسمية', n.name, 'تسمية', (v) => v !== n.name && safe(async () => {
+  prompt2('Rename', n.name, 'Rename', (v) => v !== n.name && safe(async () => {
     await window.fm.rename(absOf(n.r), v);
     const nr = (parentRel(n.r) ? parentRel(n.r) + '/' : '') + v;
     pendingSelect = nr;
   }), n.t === 'f');
 }
 function createPrompt(n, isDir) {
-  prompt2(isDir ? 'مجلد جديد داخل ' + n.name : 'ملف جديد داخل ' + n.name, '', 'إنشاء', (v) => safe(async () => {
+  prompt2(isDir ? 'New folder in ' + n.name : 'New file in ' + n.name, '', 'Create', (v) => safe(async () => {
     await window.fm.create(absOf(n.r), v, isDir);
     S.expanded.add(n.r);
     pendingSelect = (n.r ? n.r + '/' : '') + v;
   }));
 }
 function deletePrompt(n) {
-  const what = n.t === 'd' ? `المجلد "${n.name}" وكل اللي جوّاه (${n.agg?.files ?? 0} ملف)` : `الملف "${n.name}"`;
-  modal(`<h3>حذف</h3><p>متأكد بدك تنقل ${esc(what)} لسلة المحذوفات؟</p><p class="note" style="text-align:right">بتقدر ترجعه من سلة المحذوفات.</p><div class="btns"><button class="btn danger" id="dOk">نقل للسلة</button><button class="btn" id="dCancel">إلغاء</button></div>`, (box, close) => {
+  const what = n.t === 'd' ? `the folder "${n.name}" and everything in it (${plural(n.agg?.files ?? 0, 'file')})` : `the file "${n.name}"`;
+  modal(`<h3>Delete</h3><p>Move ${esc(what)} to the Recycle Bin?</p><p class="note" style="text-align:left">You can restore it from the Recycle Bin.</p><div class="btns"><button class="btn danger" id="dOk">Move to Recycle Bin</button><button class="btn" id="dCancel">Cancel</button></div>`, (box, close) => {
     box.querySelector('#dOk').focus();
-    box.querySelector('#dOk').onclick = () => { close(); safe(() => window.fm.trash(absOf(n.r)), 'انتقل لسلة المحذوفات'); };
+    box.querySelector('#dOk').onclick = () => { close(); safe(() => window.fm.trash(absOf(n.r)), 'Moved to the Recycle Bin'); };
     box.querySelector('#dCancel').onclick = close;
   });
 }
@@ -682,23 +683,23 @@ async function showDetails() {
   const el = $('#tab-details');
   if (currentTab() !== 'details' || !panelOpen()) return;
   const n = S.selected != null ? S.nodes.get(S.selected) : null;
-  if (!S.root) { el.innerHTML = `<div class="empty">افتح مشروع، واختار أي ملف عشان تشوف تفاصيله ومعاينة إله.</div>`; return; }
-  if (!n) { el.innerHTML = `<div class="empty">اختار ملف أو مجلد من الشجرة</div>`; return; }
+  if (!S.root) { el.innerHTML = `<div class="empty">Open a project and select any file to see its details and a preview.</div>`; return; }
+  if (!n) { el.innerHTML = `<div class="empty">Select a file or folder</div>`; return; }
   const token = ++detailsToken;
   const abs = absOf(n.r);
   const b = activeBadge(n);
   const g = S.git.files[n.r];
-  const gitText = { M: 'معدّل', U: 'جديد (مش متتبَّع)', A: 'مضاف', D: 'محذوف', R: 'منقول', C: 'تعارض' }[g];
+  const gitText = { M: 'modified', U: 'untracked', A: 'added', D: 'deleted', R: 'renamed', C: 'conflict' }[g];
   let h = `<div class="d-head"><img src="${iconFor(n)}"><div class="t"><div class="n">${esc(n.name)}</div><div class="p">${esc(abs)}</div></div></div>`;
   h += `<div class="actions">`;
-  if (n.t === 'f') h += `<button class="btn primary small" data-a="open">فتح</button>`;
+  if (n.t === 'f') h += `<button class="btn primary small" data-a="open">Open</button>`;
   const apps = appsFor(n).slice(0, 3);
   apps.forEach((a, i) => (h += `<button class="btn small" data-a="app${i}">${esc(a.name)}</button>`));
-  h += `${n.t === 'f' ? '<button class="btn small" data-a="with">فتح باستخدام…</button>' : '<button class="btn small" data-a="open">المستكشف</button>'}<button class="btn small" data-a="reveal">إظهار</button><button class="btn small" data-a="copy">نسخ المسار</button></div>`;
-  h += `<div class="kv" id="kv"><span class="k">النوع</span><span class="v">${n.t === 'd' ? 'مجلد' : (extOf(n.name) || 'ملف').toUpperCase()}</span>`;
-  if (n.t === 'd') h += `<span class="k">المحتوى</span><span class="v"><bdi>${n.agg?.files ?? 0}</bdi> ملف · <bdi>${n.agg?.dirs ?? 0}</bdi> مجلد</span><span class="k">الحجم الكلي</span><span class="v">${bsz(n.agg?.size ?? 0)}</span>`;
-  else h += `<span class="k">الحجم</span><span class="v">${bsz(n.s)}</span>`;
-  if (b) h += `<span class="k">الحالة</span><span class="v"><span class="badge ${b.k}">${{ added: 'جديد', modified: 'تعدّل', deleted: 'انحذف' }[b.k]} · ${ago(b.at)}</span></span>`;
+  h += `${n.t === 'f' ? '<button class="btn small" data-a="with">Open with…</button>' : '<button class="btn small" data-a="open">Explorer</button>'}<button class="btn small" data-a="reveal">Reveal</button><button class="btn small" data-a="copy">Copy path</button></div>`;
+  h += `<div class="kv" id="kv"><span class="k">Type</span><span class="v">${n.t === 'd' ? 'Folder' : (extOf(n.name) || 'File').toUpperCase()}</span>`;
+  if (n.t === 'd') h += `<span class="k">Contents</span><span class="v">${plural(n.agg?.files ?? 0, 'file')} · ${plural(n.agg?.dirs ?? 0, 'folder')}</span><span class="k">Total size</span><span class="v">${bsz(n.agg?.size ?? 0)}</span>`;
+  else h += `<span class="k">Size</span><span class="v">${bsz(n.s)}</span>`;
+  if (b) h += `<span class="k">Status</span><span class="v"><span class="badge ${b.k}">${{ added: 'new', modified: 'modified', deleted: 'deleted' }[b.k]} · ${ago(b.at)}</span></span>`;
   if (gitText) h += `<span class="k">Git</span><span class="v"><span class="git g-${g}">${g}</span> ${gitText}</span>`;
   h += `</div><div id="pv"></div>`;
   el.innerHTML = h;
@@ -707,7 +708,7 @@ async function showDetails() {
     if (a === 'open') safe(() => window.fm.openDefault(abs));
     else if (a === 'with') safe(() => window.fm.openWithDialog(abs));
     else if (a === 'reveal') window.fm.reveal(abs);
-    else if (a === 'copy') safe(() => window.fm.copy(abs), 'انتسخ المسار');
+    else if (a === 'copy') safe(() => window.fm.copy(abs), 'Path copied');
     else if (a.startsWith('app')) safe(() => window.fm.openWithApp(abs, apps[+a.slice(3)].path));
   }));
   if (n.ig || (b && b.k === 'deleted')) return;
@@ -716,8 +717,8 @@ async function showDetails() {
   const info = await window.fm.preview(abs).catch(() => null);
   if (token !== detailsToken || !info) return;
   const kv = $('#kv');
-  kv.insertAdjacentHTML('beforeend', `<span class="k">آخر تعديل</span><span class="v">${fmtDate(info.mtime)}</span><span class="k">تاريخ الإنشاء</span><span class="v">${fmtDate(info.ctime)}</span>` +
-    (info.lines != null ? `<span class="k">عدد الأسطر</span><span class="v">${info.lines.toLocaleString()}</span>` : ''));
+  kv.insertAdjacentHTML('beforeend', `<span class="k">Modified</span><span class="v">${fmtDate(info.mtime)}</span><span class="k">Created</span><span class="v">${fmtDate(info.ctime)}</span>` +
+    (info.lines != null ? `<span class="k">Lines</span><span class="v">${info.lines.toLocaleString()}</span>` : ''));
   const url = 'file:///' + abs.replace(/\\/g, '/').split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/, '$1:') + '?v=' + Math.round(info.mtime);
   let pv = '';
   if (info.kind === 'image') pv = `<div class="preview"><img src="${url}"></div>`;
@@ -726,35 +727,35 @@ async function showDetails() {
   else if (info.kind === 'pdf') pv = `<div class="preview"><iframe src="${url}"></iframe></div>`;
   else if (info.kind === 'text') {
     const lines = info.text.split('\n').slice(0, 1500);
-    pv = `<div class="preview"><pre class="code">${lines.map((l) => `<span>${esc(l) || ' '}</span>`).join('')}</pre></div>${info.truncated || info.text.split('\n').length > 1500 ? '<div class="note">المعاينة مقصوصة — افتح الملف عشان تشوف كلّه</div>' : ''}`;
-  } else pv = `<div class="note">ما في معاينة لهالنوع من الملفات — دبل كليك عشان تفتحه</div>`;
-  $('#pv').innerHTML = `<div class="sec-title">معاينة</div>` + pv;
+    pv = `<div class="preview"><pre class="code">${lines.map((l) => `<span>${esc(l) || ' '}</span>`).join('')}</pre></div>${info.truncated || info.text.split('\n').length > 1500 ? '<div class="note">Preview truncated, open the file to see all of it</div>' : ''}`;
+  } else pv = `<div class="note">No preview for this file type, double-click to open it</div>`;
+  $('#pv').innerHTML = `<div class="sec-title">Preview</div>` + pv;
 }
 function folderBreakdown(n) {
   const byExt = new Map();
-  const walk = (x) => { for (const k of x.kids) { if (k.t === 'd') walk(k); else { const e = extOf(k.name) || '(بدون)'; const o = byExt.get(e) || { c: 0, s: 0, name: k.name }; o.c++; o.s += k.s; byExt.set(e, o); } } };
+  const walk = (x) => { for (const k of x.kids) { if (k.t === 'd') walk(k); else { const e = extOf(k.name) || '(none)'; const o = byExt.get(e) || { c: 0, s: 0, name: k.name }; o.c++; o.s += k.s; byExt.set(e, o); } } };
   walk(n);
   const arr = [...byExt.entries()].sort((a, b) => b[1].c - a[1].c).slice(0, 14);
-  if (!arr.length) return '<div class="note">المجلد فاضي</div>';
+  if (!arr.length) return '<div class="note">This folder is empty</div>';
   const max = arr[0][1].c;
-  return `<div class="sec-title">أنواع الملفات جوّا</div>` + arr.map(([e, o]) =>
+  return `<div class="sec-title">File types inside</div>` + arr.map(([e, o]) =>
     `<div class="ext-row"><img src="${S.icons.file(o.name)}"><span>.${esc(e)}</span><span class="bar"><i style="width:${(o.c / max) * 100}%"></i></span><span class="c">${o.c}</span><span class="s">${fmtSize(o.s)}</span></div>`).join('');
 }
 
 // ------------------------------------------------------------------ stats
 function renderStats() {
   const el = $('#tab-stats');
-  if (!S.rootNode) { el.innerHTML = '<div class="empty">افتح مشروع عشان تشوف الإحصائيات</div>'; return; }
+  if (!S.rootNode) { el.innerHTML = '<div class="empty">Open a project to see its stats</div>'; return; }
   const a = S.rootNode.agg || { files: 0, dirs: 0, size: 0 };
   const files = [];
   for (const n of S.nodes.values()) if (n.t === 'f' && !(n.badge && n.badge.k === 'deleted')) files.push(n);
   const largest = [...files].sort((x, y) => y.s - x.s).slice(0, 10);
   const recent = [...files].sort((x, y) => y.m - x.m).slice(0, 10);
-  let h = `<div class="cards"><div class="card"><b>${a.files.toLocaleString()}</b><span>ملف</span></div><div class="card"><b>${a.dirs.toLocaleString()}</b><span>مجلد</span></div><div class="card"><b>${fmtSize(a.size)}</b><span>الحجم</span></div></div>`;
-  h += folderBreakdown(S.rootNode).replace('أنواع الملفات جوّا', 'أنواع الملفات');
+  let h = `<div class="cards"><div class="card"><b>${a.files.toLocaleString()}</b><span>files</span></div><div class="card"><b>${a.dirs.toLocaleString()}</b><span>folders</span></div><div class="card"><b>${fmtSize(a.size)}</b><span>size</span></div></div>`;
+  h += folderBreakdown(S.rootNode).replace('File types inside', 'File types');
   const list = (title, arr, val) => `<div class="sec-title">${title}</div>` + arr.map((n) => `<div class="act" data-r="${esc(n.r)}"><img src="${S.icons.file(n.name)}"><span class="ap">${esc(n.r)}</span><span class="at">${val(n)}</span></div>`).join('');
-  h += list('آخر الملفات اللي تعدّلت', recent, (n) => ago(n.m));
-  h += list('أكبر الملفات', largest, (n) => fmtSize(n.s));
+  h += list('Recently modified', recent, (n) => ago(n.m));
+  h += list('Largest files', largest, (n) => fmtSize(n.s));
   el.innerHTML = h;
   el.querySelectorAll('.act').forEach((row) => (row.onclick = () => { revealPath(parentRel(row.dataset.r)); select(row.dataset.r, true); }));
 }
@@ -790,7 +791,7 @@ $('#sideResizer').addEventListener('mousedown', (e) => {
   e.preventDefault();
   side.classList.add('resizing');
   const startX = e.clientX, startW = side.offsetWidth;
-  const mv = (ev) => { const w = Math.max(260, Math.min(innerWidth * 0.6, startW + (ev.clientX - startX))); document.documentElement.style.setProperty('--side-w', w + 'px'); };
+  const mv = (ev) => { const w = Math.max(260, Math.min(innerWidth * 0.6, startW - (ev.clientX - startX))); document.documentElement.style.setProperty('--side-w', w + 'px'); };
   const up = () => {
     side.classList.remove('resizing');
     window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up);
@@ -802,28 +803,28 @@ window.addEventListener('resize', () => invalidate());
 
 // ------------------------------------------------------------------ shortcuts help
 const SHORTCUTS = [
-  ['فتح مجلد', 'Ctrl+O'], ['استنساخ من GitHub', 'Ctrl+Shift+O'], ['بحث', 'Ctrl+F'], ['إظهار/إخفاء اللوحة الجانبية', 'Ctrl+B'], ['تفاصيل العنصر المحدد', 'Space'],
-  ['لوحة النشاط', 'Ctrl+Shift+A'], ['الإحصائيات', 'Ctrl+Shift+I'], ['عرض الشجرة / الخريطة', 'Ctrl+1 / Ctrl+2'], ['اتجاه الخريطة (يسار→يمين / فوق→تحت)', 'Ctrl+L'],
-  ['فتح الكل / طي الكل', 'Ctrl+E / Ctrl+Shift+E'], ['تنقّل بالعناصر', '↑ ↓ ← →'], ['أول / آخر عنصر', 'Home / End'],
-  ['فتح الملف / المجلد', 'Enter'], ['فتح بـ VS Code', 'Ctrl+Enter'], ['إظهار في المستكشف', 'Ctrl+Shift+R'],
-  ['إعادة تسمية', 'F2'], ['حذف لسلة المحذوفات', 'Delete'], ['نسخ المسار الكامل / النسبي', 'Ctrl+C / Ctrl+Shift+C'],
-  ['ملف جديد / مجلد جديد', 'Ctrl+N / Ctrl+Shift+N'], ['ملاءمة / تكبير / تصغير الخريطة', 'Ctrl+0 / Ctrl+= / Ctrl+-'],
-  ['تحديث المشروع', 'F5'], ['ملء الشاشة', 'F11'], ['الإعدادات', 'Ctrl+,'], ['هالقائمة', 'F1'],
+  ['Open folder', 'Ctrl+O'], ['Clone from GitHub', 'Ctrl+Shift+O'], ['Search', 'Ctrl+F'], ['Toggle side panel', 'Ctrl+B'], ['Details of selected item', 'Space'],
+  ['Activity panel', 'Ctrl+Shift+A'], ['Stats panel', 'Ctrl+Shift+I'], ['Tree / Map view', 'Ctrl+1 / Ctrl+2'], ['Map direction (→ / ↓)', 'Ctrl+L'],
+  ['Expand all / Collapse all', 'Ctrl+E / Ctrl+Shift+E'], ['Move between items', '↑ ↓ ← →'], ['First / last item', 'Home / End'],
+  ['Open file / toggle folder', 'Enter'], ['Open in VS Code', 'Ctrl+Enter'], ['Show in File Explorer', 'Ctrl+Shift+R'],
+  ['Rename', 'F2'], ['Delete to Recycle Bin', 'Delete'], ['Copy full / relative path', 'Ctrl+C / Ctrl+Shift+C'],
+  ['New file / New folder', 'Ctrl+N / Ctrl+Shift+N'], ['Fit / zoom in / zoom out the map', 'Ctrl+0 / Ctrl+= / Ctrl+-'],
+  ['Refresh project', 'F5'], ['Full screen', 'F11'], ['Settings', 'Ctrl+,'], ['This list', 'F1'],
 ];
 function showKeys() {
-  modal(`<h3>اختصارات لوحة المفاتيح</h3><div class="keys">${SHORTCUTS.map(([a, k]) => `<span>${a}</span><span>${k.split(' / ').map((x) => `<kbd>${esc(x)}</kbd>`).join(' / ')}</span>`).join('')}</div><div class="btns"><button class="btn" id="kClose">تمام</button></div>`,
+  modal(`<h3>Keyboard shortcuts</h3><div class="keys">${SHORTCUTS.map(([a, k]) => `<span>${a}</span><span>${k.split(' / ').map((x) => `<kbd>${esc(x)}</kbd>`).join(' / ')}</span>`).join('')}</div><div class="btns"><button class="btn" id="kClose">Got it</button></div>`,
     (box, close) => (box.querySelector('#kClose').onclick = close));
 }
 $('#btnKeys').onclick = showKeys;
 function updateStatus() {
   const live = $('#stLive');
   live.classList.toggle('off', !S.live);
-  live.querySelector('b').textContent = S.live ? 'مراقبة مباشرة' : 'غير مراقَب';
+  live.querySelector('b').textContent = S.live ? 'Watching live' : 'Not watching';
   const a = S.rootNode?.agg;
-  $('#stCounts').innerHTML = a ? `<bdi>${a.files.toLocaleString()}</bdi> ملف · <bdi>${a.dirs.toLocaleString()}</bdi> مجلد · ${bsz(a.size)}` : '';
+  $('#stCounts').innerHTML = a ? `${plural(a.files, 'file')} · ${plural(a.dirs, 'folder')} · ${fmtSize(a.size)}` : '';
   const changed = Object.keys(S.git.files).length;
-  $('#stGit').innerHTML = S.git.repo ? `<bdi dir="ltr">⎇ ${esc(S.git.branch)}</bdi> · <bdi>${changed}</bdi> تغيير مش متسجّل بـ git` : S.root ? 'مش مستودع git' : '';
-  $('#stLast').textContent = S.lastEventAt ? 'آخر تغيير: ' + ago(S.lastEventAt) : '';
+  $('#stGit').innerHTML = S.git.repo ? `⎇ ${esc(S.git.branch)} · ${plural(changed, 'uncommitted change')}` : S.root ? 'Not a git repository' : '';
+  $('#stLast').textContent = S.lastEventAt ? 'Last change: ' + ago(S.lastEventAt) : '';
 }
 // tick: refresh relative times and expire badges
 setInterval(() => { if (S.rootNode) { invalidate(); if (currentTab() === 'activity') renderActivity(); } }, 15000);
@@ -871,7 +872,7 @@ document.addEventListener('keydown', (e) => {
       break;
     case 'F2': if (n && n.r) renamePrompt(n); break;
     case 'Delete': if (n && n.r) deletePrompt(n); break;
-    case 'c': if (e.ctrlKey && n) { const rel = e.shiftKey; safe(() => window.fm.copy(rel ? n.r || '.' : absOf(n.r)), 'انتسخ المسار'); } break;
+    case 'c': if (e.ctrlKey && n) { const rel = e.shiftKey; safe(() => window.fm.copy(rel ? n.r || '.' : absOf(n.r)), 'Path copied'); } break;
     case 'n': case 'N':
       if (e.ctrlKey && n) { e.preventDefault(); const dir = n.t === 'd' && !n.ig ? n : n.parent || S.rootNode; createPrompt(dir, e.shiftKey); }
       break;
@@ -885,7 +886,7 @@ async function openProject(p) {
   $('#welcome').classList.add('hidden');
   $('#treeView').classList.add('hidden'); $('#mapView').classList.add('hidden');
   $('#loading').classList.remove('hidden');
-  $('#loadingText').textContent = 'بقرأ الملفات…';
+  $('#loadingText').textContent = 'Reading files…';
   S.live = false; S.git = { repo: false, files: {}, branch: '' }; S.query = ''; $('#search').value = '';
   S.selected = '';
   const r = await safe(() => window.fm.openProject(p));
@@ -908,15 +909,15 @@ function repoNameFromUrl(u) {
 async function showClone(prefill = '') {
   if (S.cloning) return;
   const parent = await window.fm.cloneDefaultParent();
-  modal(`<h3>استنساخ مستودع من GitHub</h3>
-    <div class="row-f"><label>رابط المستودع (لازم يكون public)</label><input type="text" id="cUrl" dir="ltr" placeholder="https://github.com/user/repo" value="${esc(prefill)}"></div>
-    <div class="row-f"><label>وين بدك تحطه؟</label><div class="path-row"><input type="text" id="cParent" dir="ltr" value="${esc(parent)}"><button class="btn" id="cPick">اختيار…</button></div></div>
-    <div class="row-f"><label>اسم المجلد</label><input type="text" id="cName" dir="ltr" placeholder="بيتعبّى لحاله من الرابط"></div>
-    <div class="row-f inline"><input type="checkbox" id="cShallow"><label for="cShallow">نسخة سريعة: آخر نسخة من الكود بس، بدون تاريخ الـcommits (أنسب للمشاريع الكبيرة)</label></div>
-    <div class="row-f"><label>رح ينحط هون:</label><div class="dest-preview" id="cDest">—</div></div>
+  modal(`<h3>Clone a repository from GitHub</h3>
+    <div class="row-f"><label>Repository link (must be public)</label><input type="text" id="cUrl" placeholder="https://github.com/user/repo" value="${esc(prefill)}"></div>
+    <div class="row-f"><label>Where should it go?</label><div class="path-row"><input type="text" id="cParent" value="${esc(parent)}"><button class="btn" id="cPick">Browse…</button></div></div>
+    <div class="row-f"><label>Folder name</label><input type="text" id="cName" placeholder="Filled in from the link"></div>
+    <div class="row-f inline"><input type="checkbox" id="cShallow"><label for="cShallow">Fast clone: latest version only, without the commit history (best for large projects)</label></div>
+    <div class="row-f"><label>It will be cloned to:</label><div class="dest-preview" id="cDest">—</div></div>
     <div class="field-err" id="cErr"></div>
     <div class="clone-prog hidden" id="cProg"><div class="ph"><span id="cPhase">…</span><span class="d" id="cDetail"></span></div><div class="pbar indet" id="cBar"><i></i></div></div>
-    <div class="btns"><button class="btn primary" id="cGo">استنساخ وفتح</button><button class="btn" id="cCancel">إلغاء</button></div>`, (box, close) => {
+    <div class="btns"><button class="btn primary" id="cGo">Clone and open</button><button class="btn" id="cCancel">Cancel</button></div>`, (box, close) => {
     const $b = (s) => box.querySelector(s);
     let nameTouched = false;
     const upd = () => {
@@ -936,7 +937,7 @@ async function showClone(prefill = '') {
       box.querySelectorAll('input, #cPick').forEach((el) => (el.disabled = busy));
       $b('#cGo').disabled = busy;
       $b('#cProg').classList.toggle('hidden', !busy);
-      $b('#cCancel').textContent = busy ? 'إيقاف الاستنساخ' : 'إلغاء';
+      $b('#cCancel').textContent = busy ? 'Stop clone' : 'Cancel';
     };
     const off = window.fm.onCloneProgress((p) => {
       $b('#cPhase').textContent = p.phase + (p.pct != null ? ` ${p.pct}%` : '');
@@ -946,12 +947,12 @@ async function showClone(prefill = '') {
     });
     const go = async () => {
       if (S.cloning) return;
-      if (!$b('#cUrl').value.trim()) { $b('#cErr').textContent = 'حط رابط المستودع'; return; }
+      if (!$b('#cUrl').value.trim()) { $b('#cErr').textContent = 'Enter a repository link'; return; }
       setBusy(true);
       try {
         const r = await window.fm.cloneStart({ url: $b('#cUrl').value, parent: $b('#cParent').value.trim(), name: $b('#cName').value.trim(), shallow: $b('#cShallow').checked });
         S.cloning = false; off(); close();
-        toast('خلص الاستنساخ ✓', 'ok');
+        toast('Clone complete ✓', 'ok');
         openProject(r.dest);
       } catch (e) {
         setBusy(false);
@@ -968,12 +969,12 @@ $('#btnClone2').onclick = () => showClone();
 function recentHtml(withRemove) {
   const rec = S.settings?.recent || [];
   if (!rec.length) return '';
-  return rec.map((p, i) => `<div class="rec" data-i="${i}"><img src="${S.icons.folder(p.split('\\').pop(), false, true)}"><span class="n">${esc(p.split('\\').pop())}</span><span class="p">${esc(p)}</span>${withRemove ? `<span class="x" data-x="${i}" title="شيلها من القائمة">✕</span>` : ''}</div>`).join('');
+  return rec.map((p, i) => `<div class="rec" data-i="${i}"><img src="${S.icons.folder(p.split('\\').pop(), false, true)}"><span class="n">${esc(p.split('\\').pop())}</span><span class="p">${esc(p)}</span>${withRemove ? `<span class="x" data-x="${i}" title="Remove from list">✕</span>` : ''}</div>`).join('');
 }
 function renderRecent() {
   const wr = $('#welcomeRecent');
   const h = recentHtml(true);
-  wr.innerHTML = h ? `<h3>المشاريع الأخيرة</h3>${h}` : '';
+  wr.innerHTML = h ? `<h3>Recent projects</h3>${h}` : '';
   wr.querySelectorAll('.rec').forEach((el) => (el.onclick = async (e) => {
     const rec = S.settings.recent;
     if (e.target.dataset.x != null) {
@@ -987,7 +988,7 @@ function renderRecent() {
 $('#btnRecent').onclick = () => {
   const m = $('#recentMenu');
   const h = recentHtml(false);
-  m.innerHTML = h || '<div class="mh">ما في مشاريع لسا</div>';
+  m.innerHTML = h || '<div class="mh">No recent projects yet</div>';
   m.querySelectorAll('.rec').forEach((el) => (el.onclick = () => { hideMenus(); openProject(S.settings.recent[+el.dataset.i]); }));
   m.classList.toggle('hidden');
 };
@@ -1009,17 +1010,17 @@ $('#btnSettings').onclick = async () => {
   const detected = (S.apps = await window.fm.detectApps());
   const appsList = (list) => list.map((a, i) => `<div class="app-item"><b>${esc(a.name)}</b><span class="p">${esc(a.path)}</span>${a.rm ? `<button class="btn small" data-rm="${i}">✕</button>` : ''}</div>`).join('');
   let custom = [...s.customApps];
-  modal(`<h3>الإعدادات</h3>
-    <div class="row-f"><label>كم دقيقة تضل علامة "جديد / تعدّل" ظاهرة على الملف؟</label><input type="number" id="sBadge" min="1" max="1440" value="${s.badgeMinutes}"></div>
-    <div class="row-f inline"><input type="checkbox" id="sReveal" ${s.autoReveal ? 'checked' : ''}><label for="sReveal">افتح المجلدات تلقائياً عشان تفرجيني الملفات الجديدة</label></div>
-    <div class="row-f inline"><input type="checkbox" id="sSince" ${s.showSinceLast ? 'checked' : ''}><label for="sSince">لما أفتح مشروع، فرجيني شو تغيّر من آخر مرة</label></div>
-    <div class="row-f"><label>مجلدات/ملفات بتنتجاهل (اسم بكل سطر) — بتبيّن باهتة بدون محتوى</label><textarea id="sIgnore" rows="5" dir="ltr">${esc(s.ignore.join('\n'))}</textarea></div>
-    <div class="sec-title">البرامج اللي لقيتها على جهازك</div>${appsList(detected.filter((a) => a.kind !== 'custom')) || '<div class="note">ما لقيت ولا برنامج معروف</div>'}
-    <div class="sec-title">برامجك الخاصة (بتبيّن بقائمة "فتح باستخدام")</div><div id="customList"></div>
-    <button class="btn small" id="addApp">+ إضافة برنامج</button>
-    <div class="btns"><button class="btn primary" id="sSave">حفظ</button><button class="btn" id="sCancel">إلغاء</button></div>`, (box, close) => {
+  modal(`<h3>Settings</h3>
+    <div class="row-f"><label>How many minutes the "new / modified" badge stays on a file</label><input type="number" id="sBadge" min="1" max="1440" value="${s.badgeMinutes}"></div>
+    <div class="row-f inline"><input type="checkbox" id="sReveal" ${s.autoReveal ? 'checked' : ''}><label for="sReveal">Expand folders automatically to reveal new files</label></div>
+    <div class="row-f inline"><input type="checkbox" id="sSince" ${s.showSinceLast ? 'checked' : ''}><label for="sSince">When opening a project, show what changed since last time</label></div>
+    <div class="row-f"><label>Ignored folders and files (one name per line). They appear dimmed, without their contents.</label><textarea id="sIgnore" rows="5">${esc(s.ignore.join('\n'))}</textarea></div>
+    <div class="sec-title">Apps found on this computer</div>${appsList(detected.filter((a) => a.kind !== 'custom')) || '<div class="note">No known apps found</div>'}
+    <div class="sec-title">Your apps (shown in the "Open with" menu)</div><div id="customList"></div>
+    <button class="btn small" id="addApp">+ Add app</button>
+    <div class="btns"><button class="btn primary" id="sSave">Save</button><button class="btn" id="sCancel">Cancel</button></div>`, (box, close) => {
     const drawCustom = () => {
-      box.querySelector('#customList').innerHTML = appsList(custom.map((c) => ({ ...c, rm: true }))) || '<div class="note">ولا برنامج — ضيف مثلاً VLC أو أي إديتور بتحبه</div>';
+      box.querySelector('#customList').innerHTML = appsList(custom.map((c) => ({ ...c, rm: true }))) || '<div class="note">None yet. Add VLC or your favourite editor, for example.</div>';
       box.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { custom.splice(+b.dataset.rm, 1); drawCustom(); }));
     };
     drawCustom();
@@ -1040,7 +1041,7 @@ $('#btnSettings').onclick = async () => {
       });
       S.apps = await window.fm.detectApps();
       close();
-      toast('انحفظت الإعدادات', 'ok');
+      toast('Settings saved', 'ok');
       if (ignoreChanged && S.root) openProject(S.root);
       invalidate();
     };
@@ -1061,7 +1062,7 @@ $('#btnSettings').onclick = async () => {
   showDetails();
   window.fm.onInit(onInit);
   window.fm.onEvents(onEvents);
-  window.fm.onProgress((n) => { $('#loadingText').textContent = `بقرأ الملفات… ${n.toLocaleString()}`; });
+  window.fm.onProgress((n) => { $('#loadingText').textContent = `Reading files… ${n.toLocaleString()}`; });
   window.fm.onGit((g) => { S.git = g; invalidate(); if (currentTab() === 'details') showDetails(); });
   window.fm.onSinceLast((s) => { S.since = s; if (s.added.length + s.removed.length + s.modified.length) S.unseen += 1; renderActivity(); });
   const start = await window.fm.startupPath();

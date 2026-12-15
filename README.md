@@ -12,7 +12,6 @@ See how your codebase is organised, as a tree or a mind map, and watch files app
 ![Electron](https://img.shields.io/badge/built%20with-Electron-47848F)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-[العربية](#بالعربي)
 
 </div>
 
@@ -118,47 +117,3 @@ The installer and portable `.exe` are written to `dist/`.
 ## License
 
 [MIT](LICENSE)
-
----
-
-## بالعربي
-
-<div dir="rtl">
-
-**FolderMap** برنامج بيرسم هيكلية أي مشروع كشجرة أو كخريطة (mind map)، وبيفرجيك لحظة بلحظة أي ملف بينضاف أو بيتعدّل أو بينحذف.
-
-### التثبيت
-
-1. روح على صفحة [Releases](../../releases) ونزّل `FolderMap-Setup-x.x.x.exe`.
-2. شغّله واختار مكان التثبيت.
-3. افتح **FolderMap** من سطح المكتب أو من قائمة ابدأ.
-
-المثبّت بيضيف كمان **«Open with FolderMap»** لقائمة كليك يمين بمستكشف الملفات.
-
-إذا ويندوز طلّعلك تحذير SmartScreen، اكبس **More info** وبعدين **Run anyway**.
-
-**بدون تثبيت:** نزّل `FolderMap-Portable-x.x.x.exe` وشغّله دغري.
-
-**من الكود:** لازم يكون عندك Node.js وGit، وبعدين:
-
-</div>
-
-```bash
-git clone https://github.com/amjedaltamimi/foldermap.git
-cd foldermap
-npm install
-npm start
-```
-
-<div dir="rtl">
-
-### أهم الميزات
-
-- عرض شجرة، وخريطة من اليسار لليمين أو من فوق لتحت
-- علامات «جديد / تعدّل / انحذف» لايف، وسجل «شو تغيّر من آخر مرة»
-- أكتر من 1200 أيقونة لكل لغات البرمجة وأنواع الملفات
-- دبل كليك بيفتح الملف ببرنامجه الافتراضي، وكليك يمين بيفتحه بأي برنامج بدك إياه
-- استنساخ أي مستودع public من GitHub ورسمه دغري
-- ملف ومجلد جديد، إعادة تسمية، حذف، حالة git، معاينة، بحث، واختصارات كاملة (`F1`)
-
-</div>

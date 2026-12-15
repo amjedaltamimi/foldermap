@@ -80,7 +80,7 @@ async function closeProject() {
 async function openProject(root) {
   root = path.resolve(root);
   const st = await fsp.stat(root).catch(() => null);
-  if (!st || !st.isDirectory()) throw new Error('المسار مش مجلد: ' + root);
+  if (!st || !st.isDirectory()) throw new Error('Not a folder: ' + root);
 
   await closeProject();
   project.root = root;
@@ -253,17 +253,17 @@ const clone = { proc: null, cancelled: false };
 // Accepts "https://github.com/owner/repo", ".../tree/main/x", "owner/repo", "git@github.com:owner/repo.git", or any https git URL.
 function normalizeRepoUrl(input) {
   let u = String(input || '').trim().replace(/\s+/g, '');
-  if (!u) throw new Error('حط رابط المستودع');
+  if (!u) throw new Error('Enter a repository link');
   if (/^[\w.-]+\/[\w.-]+$/.test(u)) u = 'https://github.com/' + u;
   if (/^github\.com\//i.test(u)) u = 'https://' + u;
   const ssh = u.match(/^git@github\.com:([\w.-]+)\/([\w.-]+?)(\.git)?$/i);
   if (ssh) u = `https://github.com/${ssh[1]}/${ssh[2]}`;
   let url;
-  try { url = new URL(u); } catch { throw new Error('الرابط مش صحيح'); }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('لازم يكون رابط https');
+  try { url = new URL(u); } catch { throw new Error('That link is not valid'); }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('The link must start with https');
   if (/(^|\.)github\.com$/i.test(url.hostname)) {
     const [owner, repo] = url.pathname.split('/').filter(Boolean);
-    if (!owner || !repo) throw new Error('الرابط لازم يكون لمستودع: github.com/صاحب/اسم-المستودع');
+    if (!owner || !repo) throw new Error('The link must point to a repository: github.com/owner/repo');
     const name = repo.replace(/\.git$/i, '');
     return { url: `https://github.com/${owner}/${name}.git`, name };
   }
@@ -272,13 +272,13 @@ function normalizeRepoUrl(input) {
 }
 
 async function cloneRepo({ url: rawUrl, parent, name, shallow }) {
-  if (clone.proc) throw new Error('في استنساخ شغّال هلّق');
+  if (clone.proc) throw new Error('A clone is already running');
   const { url, name: repoName } = normalizeRepoUrl(rawUrl);
   const folder = (name || repoName).trim();
-  if (!folder || /[\\/:*?"<>|]/.test(folder)) throw new Error('اسم المجلد مش صالح');
-  if (!parent || !fs.existsSync(parent)) throw new Error('اختار مكان موجود للاستنساخ');
+  if (!folder || /[\\/:*?"<>|]/.test(folder)) throw new Error('Invalid folder name');
+  if (!parent || !fs.existsSync(parent)) throw new Error('Choose an existing location to clone into');
   const dest = path.join(parent, folder);
-  if (fs.existsSync(dest) && fs.readdirSync(dest).length) throw new Error('في مجلد مش فاضي بنفس الاسم هناك: ' + dest);
+  if (fs.existsSync(dest) && fs.readdirSync(dest).length) throw new Error('A non-empty folder with that name already exists: ' + dest);
   const existedBefore = fs.existsSync(dest);
 
   settings.cloneParent = parent;
@@ -288,8 +288,8 @@ async function cloneRepo({ url: rawUrl, parent, name, shallow }) {
   if (shallow) args.push('--depth', '1');
   args.push(url, dest);
   clone.cancelled = false;
-  const phases = { 'Counting objects': 'بحسب الملفات', 'Compressing objects': 'السيرفر بضغط الملفات', 'Receiving objects': 'بنزّل الملفات',
-    'Resolving deltas': 'بركّب التغييرات', 'Updating files': 'بكتب الملفات على الجهاز', 'Enumerating objects': 'بجهّز القائمة' };
+  const phases = { 'Counting objects': 'Counting files', 'Compressing objects': 'Compressing', 'Receiving objects': 'Downloading',
+    'Resolving deltas': 'Resolving changes', 'Updating files': 'Writing files', 'Enumerating objects': 'Preparing' };
   let lastErr = '';
   return new Promise((resolve, reject) => {
     const proc = spawn('git', args, {
@@ -298,7 +298,7 @@ async function cloneRepo({ url: rawUrl, parent, name, shallow }) {
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_ASKPASS: 'echo', SSH_ASKPASS: 'echo' },
     });
     clone.proc = proc;
-    send('clone-progress', { phase: 'بتصل بالمستودع…', pct: null });
+    send('clone-progress', { phase: 'Connecting to the repository…', pct: null });
     let buf = '';
     proc.stderr.on('data', (d) => {
       buf += d.toString();
@@ -314,17 +314,17 @@ async function cloneRepo({ url: rawUrl, parent, name, shallow }) {
     });
     proc.on('error', (err) => {
       clone.proc = null;
-      reject(new Error(err.code === 'ENOENT' ? 'Git مش مثبّت على الجهاز (git-scm.com)' : err.message));
+      reject(new Error(err.code === 'ENOENT' ? 'Git is not installed (get it from git-scm.com)' : err.message));
     });
     proc.on('close', (code) => {
       clone.proc = null;
       if (code === 0) return resolve({ dest });
       // remove the half-cloned folder, but only if the clone created it
       if (!existedBefore && fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
-      if (clone.cancelled) return reject(new Error('انلغى الاستنساخ'));
-      let msg = lastErr || 'فشل الاستنساخ';
-      if (/could not read Username|Authentication failed|terminal prompts disabled|not found|404/i.test(msg)) msg = 'المستودع مش موجود أو خاص (private). بس المستودعات العامة (public) بتنفع.';
-      else if (/Could not resolve host|unable to access/i.test(msg)) msg = 'ما في اتصال بالإنترنت أو الرابط غلط.';
+      if (clone.cancelled) return reject(new Error('Clone cancelled'));
+      let msg = lastErr || 'Clone failed';
+      if (/could not read Username|Authentication failed|terminal prompts disabled|not found|404/i.test(msg)) msg = 'Repository not found or private. Only public repositories can be cloned.';
+      else if (/Could not resolve host|unable to access/i.test(msg)) msg = 'No internet connection, or the link is wrong.';
       reject(new Error(msg));
     });
   });
@@ -404,7 +404,7 @@ async function readPreview(abs) {
 
 // ---------------------------------------------------------------- IPC
 function guard(abs) {
-  if (!insideRoot(abs)) throw new Error('العملية مسموحة بس داخل المشروع المفتوح');
+  if (!insideRoot(abs)) throw new Error('This is only allowed inside the open project');
 }
 
 function registerIpc() {
@@ -424,11 +424,11 @@ function registerIpc() {
     return p ? path.resolve(p) : null;
   });
   ipcMain.handle('pick-folder', async () => {
-    const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: 'اختار مجلد المشروع' });
+    const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: 'Choose a project folder' });
     return r.canceled ? null : r.filePaths[0];
   });
   ipcMain.handle('pick-exe', async () => {
-    const r = await dialog.showOpenDialog(win, { properties: ['openFile'], title: 'اختار البرنامج', filters: [{ name: 'Programs', extensions: ['exe', 'bat', 'cmd', 'lnk'] }] });
+    const r = await dialog.showOpenDialog(win, { properties: ['openFile'], title: 'Choose an application', filters: [{ name: 'Programs', extensions: ['exe', 'bat', 'cmd', 'lnk'] }] });
     return r.canceled ? null : r.filePaths[0];
   });
   ipcMain.handle('open-project', (_e, root) => openProject(root));
@@ -439,7 +439,7 @@ function registerIpc() {
   ipcMain.handle('path-exists', (_e, p) => fs.existsSync(p));
   ipcMain.handle('clone-default-parent', () => (settings.cloneParent && fs.existsSync(settings.cloneParent) ? settings.cloneParent : app.getPath('desktop')));
   ipcMain.handle('pick-clone-parent', async (_e, current) => {
-    const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], title: 'وين بدك تحط المستودع؟', defaultPath: current || undefined });
+    const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], title: 'Where should the repository go?', defaultPath: current || undefined });
     return r.canceled ? null : r.filePaths[0];
   });
 
@@ -465,23 +465,23 @@ function registerIpc() {
 
   ipcMain.handle('rename', async (_e, abs, newName) => {
     guard(abs);
-    if (!newName || /[\\/:*?"<>|]/.test(newName)) throw new Error('اسم غير صالح');
+    if (!newName || /[\\/:*?"<>|]/.test(newName)) throw new Error('Invalid name');
     const dest = path.join(path.dirname(abs), newName);
     guard(dest);
-    if (fs.existsSync(dest)) throw new Error('في ملف بنفس الاسم');
+    if (fs.existsSync(dest)) throw new Error('An item with that name already exists');
     await fsp.rename(abs, dest);
   });
   ipcMain.handle('trash', async (_e, abs) => {
     guard(abs);
-    if (path.resolve(abs) === project.root) throw new Error('ما بنقدر نحذف جذر المشروع');
+    if (path.resolve(abs) === project.root) throw new Error('The project root cannot be deleted');
     await shell.trashItem(abs);
   });
   ipcMain.handle('create', async (_e, dir, name, isDir) => {
     guard(dir);
-    if (!name || /[\\/:*?"<>|]/.test(name)) throw new Error('اسم غير صالح');
+    if (!name || /[\\/:*?"<>|]/.test(name)) throw new Error('Invalid name');
     const dest = path.join(dir, name);
     guard(dest);
-    if (fs.existsSync(dest)) throw new Error('موجود من قبل');
+    if (fs.existsSync(dest)) throw new Error('Already exists');
     if (isDir) await fsp.mkdir(dest);
     else await fsp.writeFile(dest, '', { flag: 'wx' });
     return dest;

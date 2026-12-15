@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; media-src 'self' file:; style-src 'self' file: 'unsafe-inline'; script-src 'self' file:; object-src 'none'; frame-src file:" />
@@ -12,42 +12,42 @@
       <img src="logo.svg" alt="" />
       <span>FolderMap</span>
     </div>
-    <button id="btnOpen" class="btn primary" title="Ctrl+O">افتح مجلد</button>
-    <button id="btnClone" class="btn" title="استنساخ مستودع من GitHub (Ctrl+Shift+O)">GitHub ⤓</button>
+    <button id="btnOpen" class="btn primary" title="Open a folder (Ctrl+O)">Open folder</button>
+    <button id="btnClone" class="btn" title="Clone a repository from GitHub (Ctrl+Shift+O)">Clone from GitHub</button>
     <div class="dropdown">
-      <button id="btnRecent" class="btn" title="المشاريع الأخيرة">الأخيرة ▾</button>
+      <button id="btnRecent" class="btn" title="Recent projects">Recent ▾</button>
       <div id="recentMenu" class="menu hidden"></div>
     </div>
-    <div id="projectInfo" class="project-info" dir="ltr"></div>
+    <div id="projectInfo" class="project-info"></div>
     <div class="spacer"></div>
-    <div class="search" dir="ltr">
-      <input id="search" type="search" placeholder="بحث… (Ctrl+F)" dir="auto" />
+    <div class="search">
+      <input id="search" type="search" placeholder="Search… (Ctrl+F)" />
     </div>
     <div class="seg" id="viewSeg">
-      <button data-view="tree" class="on">شجرة</button>
-      <button data-view="map">خريطة</button>
+      <button data-view="tree" class="on">Tree</button>
+      <button data-view="map">Map</button>
     </div>
-    <button id="btnExpand" class="btn icon" title="فتح الكل (Ctrl+E)">⊞</button>
-    <button id="btnCollapse" class="btn icon" title="طي الكل (Ctrl+Shift+E)">⊟</button>
-    <button id="btnPanel" class="btn icon" title="اللوحة الجانبية (Ctrl+B)">◧</button>
-    <button id="btnKeys" class="btn icon" title="الاختصارات (F1)">⌨</button>
-    <button id="btnSettings" class="btn icon" title="الإعدادات (Ctrl+,)">⚙</button>
+    <button id="btnExpand" class="btn icon" title="Expand all (Ctrl+E)">⊞</button>
+    <button id="btnCollapse" class="btn icon" title="Collapse all (Ctrl+Shift+E)">⊟</button>
+    <button id="btnPanel" class="btn icon" title="Side panel (Ctrl+B)">◧</button>
+    <button id="btnKeys" class="btn icon" title="Keyboard shortcuts (F1)">⌨</button>
+    <button id="btnSettings" class="btn icon" title="Settings (Ctrl+,)">⚙</button>
   </header>
 
   <main class="layout">
-    <section id="viewArea" dir="ltr">
+    <section id="viewArea">
       <div id="welcome" class="welcome">
         <img class="hero" src="logo.svg" alt="" />
         <h1>FolderMap</h1>
-        <p dir="rtl">خريطة حيّة لأي مشروع: بترسم الهيكلية كشجرة، وبتفرجيك أي إشي بينضاف أو بيتعدّل لحظة بلحظة.</p>
-        <div class="welcome-btns"><button id="btnOpen2" class="btn primary big">افتح مجلد مشروع</button><button id="btnClone2" class="btn big">استنساخ من GitHub</button></div>
-        <p class="hint" dir="rtl">أو اسحب أي مجلد وافلته هون</p>
-        <div id="welcomeRecent" class="welcome-recent" dir="rtl"></div>
+        <p>A live map of any project: see its structure as a tree or a mind map, and watch files appear and change in real time.</p>
+        <div class="welcome-btns"><button id="btnOpen2" class="btn primary big">Open a project folder</button><button id="btnClone2" class="btn big">Clone from GitHub</button></div>
+        <p class="hint">or drag and drop a folder here</p>
+        <div id="welcomeRecent" class="welcome-recent"></div>
       </div>
 
       <div id="loading" class="loading hidden">
         <div class="spinner"></div>
-        <div id="loadingText" dir="rtl">بقرأ الملفات…</div>
+        <div id="loadingText">Reading files…</div>
       </div>
 
       <div id="treeView" class="tree-view hidden" tabindex="0">
@@ -60,25 +60,25 @@
           <div id="mapNodes"></div>
         </div>
         <div class="map-tools">
-          <button id="mapDir" class="btn icon" title="اتجاه الخريطة (Ctrl+L)">⇅</button>
-          <button id="mapFit" class="btn icon" title="ملاءمة الشاشة">⤢</button>
-          <button id="mapZoomIn" class="btn icon" title="تكبير">＋</button>
-          <button id="mapZoomOut" class="btn icon" title="تصغير">－</button>
-          <button id="mapCenter" class="btn icon" title="روح للعنصر المحدد">◎</button>
+          <button id="mapDir" class="btn icon" title="Map direction (Ctrl+L)">⇅</button>
+          <button id="mapFit" class="btn icon" title="Fit to screen (Ctrl+0)">⤢</button>
+          <button id="mapZoomIn" class="btn icon" title="Zoom in">＋</button>
+          <button id="mapZoomOut" class="btn icon" title="Zoom out">－</button>
+          <button id="mapCenter" class="btn icon" title="Go to selected item">◎</button>
         </div>
-        <div class="map-help" dir="rtl">اسحب للتحريك • عجلة الماوس للتكبير • كليك على المجلد يفتحه • دبل كليك على الملف يفتحه</div>
+        <div class="map-help">Drag to pan • Scroll to zoom • Click a folder to expand • Double-click a file to open</div>
       </div>
 
-      <div id="dropOverlay" class="drop-overlay hidden" dir="rtl">افلت المجلد عشان أفتحه</div>
+      <div id="dropOverlay" class="drop-overlay hidden">Drop the folder to open it</div>
     </section>
 
     <aside id="side" class="collapsed">
-      <div id="sideResizer" class="resizer" title="اسحب لتغيير العرض"></div>
+      <div id="sideResizer" class="resizer" title="Drag to resize"></div>
       <div class="tabs">
-        <button id="sideClose" class="tab-close" title="سكّر (Ctrl+B)">✕</button>
-        <button data-tab="details" class="on">التفاصيل</button>
-        <button data-tab="activity">النشاط <span id="actCount" class="count hidden">0</span></button>
-        <button data-tab="stats">إحصائيات</button>
+        <button id="sideClose" class="tab-close" title="Close (Ctrl+B)">✕</button>
+        <button data-tab="details" class="on">Details</button>
+        <button data-tab="activity">Activity <span id="actCount" class="count hidden">0</span></button>
+        <button data-tab="stats">Stats</button>
       </div>
       <div id="tab-details" class="tab-body"></div>
       <div id="tab-activity" class="tab-body hidden"></div>
@@ -87,11 +87,11 @@
   </main>
 
   <footer class="statusbar">
-    <span id="stLive" class="live off"><i></i><b>غير مراقَب</b></span>
+    <span id="stLive" class="live off"><i></i><b>Not watching</b></span>
     <span id="stCounts"></span>
     <span id="stGit"></span>
     <span class="spacer"></span>
-    <span class="legend"><i class="lg added"></i>جديد <i class="lg modified"></i>تعدّل <i class="lg deleted"></i>انحذف</span>
+    <span class="legend"><i class="lg added"></i>New <i class="lg modified"></i>Modified <i class="lg deleted"></i>Deleted</span>
     <span id="stLast"></span>
   </footer>
 
