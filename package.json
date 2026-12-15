@@ -1,6 +1,6 @@
 {
   "name": "foldermap",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A live, visual map of any project's folder structure: tree and mind-map views, real-time change badges, 1200+ file icons, GitHub cloning.",
   "main": "src/main.js",
   "scripts": {
