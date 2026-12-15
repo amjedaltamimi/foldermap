@@ -416,6 +416,10 @@ function renderMap() {
     place(rootP, 0, 0);
   }
   for (const el of els) { const p = pos.get(el.dataset.r); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; }
+  // keep the folder that was just opened or closed under the mouse: shift the view by however far the layout moved it
+  const anchor = mapState.anchor; mapState.anchor = null;
+  const np = anchor && pos.get(anchor.r);
+  if (np && !mapState.fitPending) { mapState.tx -= (np.x - anchor.x) * mapState.k; mapState.ty -= (np.y - anchor.y) * mapState.k; }
 
   // 4) links
   let paths = '', minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -533,6 +537,8 @@ function afterSelectScroll(rel) { if (S.view === 'tree') scrollRowIntoView(rel);
 function toggle(rel, force) {
   const open = force ?? !S.expanded.has(rel);
   if (open) S.expanded.add(rel); else S.expanded.delete(rel);
+  const p = mapState.pos.get(rel);
+  if (S.view === 'map' && p) mapState.anchor = { r: rel, x: p.x, y: p.y };
   invalidate();
 }
 function expandAll(rel = '') {
