@@ -29,6 +29,7 @@ See how your codebase is organised, as a tree or a mind map, and watch files app
 - **Git aware.** See each file's status (M / U / A / D) and the current branch.
 - **Preview panel.** Code (with line numbers), images, video, audio and PDF, plus per-folder stats by file type.
 - **Search, keyboard shortcuts and a collapsible side panel** so the map gets the whole screen.
+- **Built-in walkthrough.** A short guided tour on first launch; reopen it any time from the welcome screen or the shortcuts list (F1).
 - **Lightweight.** Only visible rows are rendered, changes are batched, and heavy folders like `node_modules` and `.git` are not watched.
 
 | Left → right | Top → bottom |
@@ -83,7 +84,7 @@ The installer and portable `.exe` are written to `dist/`.
 ## Usage
 
 - **Open a project:** click **Open folder**, drag a folder onto the window, or right-click a folder in Explorer → **Open with FolderMap**.
-- **Clone a repository:** click **GitHub ⤓**, paste the link, choose a location.
+- **Clone a repository:** click **Clone from GitHub**, paste the link, choose a location.
 - **Double-click** a file to open it; **right-click** for more options.
 
 ### Keyboard shortcuts

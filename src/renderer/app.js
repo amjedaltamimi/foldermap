@@ -632,6 +632,7 @@ window.addEventListener('blur', hideMenus);
 
 // ------------------------------------------------------------------ modals
 function modal(html, onMount) {
+  $('#modalBox').className = 'modal-box';
   $('#modalBox').innerHTML = html;
   $('#modal').classList.remove('hidden');
   const close = () => $('#modal').classList.add('hidden');
@@ -812,10 +813,105 @@ const SHORTCUTS = [
   ['Refresh project', 'F5'], ['Full screen', 'F11'], ['Settings', 'Ctrl+,'], ['This list', 'F1'],
 ];
 function showKeys() {
-  modal(`<h3>Keyboard shortcuts</h3><div class="keys">${SHORTCUTS.map(([a, k]) => `<span>${a}</span><span>${k.split(' / ').map((x) => `<kbd>${esc(x)}</kbd>`).join(' / ')}</span>`).join('')}</div><div class="btns"><button class="btn" id="kClose">Got it</button></div>`,
-    (box, close) => (box.querySelector('#kClose').onclick = close));
+  modal(`<h3>Keyboard shortcuts</h3><div class="keys">${SHORTCUTS.map(([a, k]) => `<span>${a}</span><span>${k.split(' / ').map((x) => `<kbd>${esc(x)}</kbd>`).join(' / ')}</span>`).join('')}</div><div class="btns"><button class="btn" id="kClose">Got it</button><button class="btn ghost" id="kTour">Show the walkthrough</button></div>`,
+    (box, close) => { box.querySelector('#kClose').onclick = close; box.querySelector('#kTour').onclick = showTour; });
 }
+// ------------------------------------------------------------------ first-run walkthrough
+function tourSteps() {
+  const fi = (n) => `<img src="${S.icons.file(n)}">`;
+  const fo = (n, open) => `<img src="${S.icons.folder(n, open)}">`;
+  const k = (s) => s.split(' / ').map((x) => `<kbd>${esc(x)}</kbd>`).join(' / ');
+  const row = (pad, icon, name, extra = '') => `<div class="t-row" style="padding-left:${pad * 16 + 8}px">${icon}<span>${name}</span>${extra}</div>`;
+  const node = (x, y, icon, name, cls = '') => `<div class="t-node ${cls}" style="left:${x}px;top:${y}px">${icon}<span>${name}</span></div>`;
+  return [
+    {
+      title: 'Welcome to FolderMap',
+      text: 'FolderMap draws any project folder as a tree or a mind map, and keeps it up to date while you work. This quick tour shows you the basics in under a minute.',
+      art: `<div class="t-hero"><img src="logo.svg"><div><b>FolderMap</b><span>See your project. Watch it grow.</span></div></div>`,
+    },
+    {
+      title: 'Open a project',
+      text: 'There are four ways to start. Whichever you pick, FolderMap reads the folder and starts watching it right away.',
+      art: `<div class="t-ways">
+        <div><b>📂</b><span>Open folder</span>${k('Ctrl+O')}</div>
+        <div><b>🖱️</b><span>Drag a folder onto the window</span></div>
+        <div><b>📁</b><span>Right-click a folder in File Explorer → <i>Open with FolderMap</i></span></div>
+        <div><b>⬇️</b><span>Clone from GitHub</span>${k('Ctrl+Shift+O')}</div></div>`,
+    },
+    {
+      title: 'Tree or map, your choice',
+      text: 'The tree is great for browsing. The map shows the whole structure at a glance: drag to move around, scroll to zoom, and click a folder to open or close it.',
+      art: `<div class="t-views">
+        <div class="t-pane"><div class="t-cap">Tree ${k('Ctrl+1')}</div>
+          ${row(0, fo('src', true), 'src')}${row(1, fo('components', true), 'components')}${row(2, fi('App.tsx'), 'App.tsx')}${row(1, fi('index.ts'), 'index.ts')}${row(0, fi('package.json'), 'package.json')}</div>
+        <div class="t-pane"><div class="t-cap">Map ${k('Ctrl+2')} · direction ${k('Ctrl+L')}</div>
+          <svg class="t-links" viewBox="0 0 260 130"><path d="M62 65 C 90 65, 90 30, 112 30"/><path d="M62 65 C 90 65, 90 100, 112 100"/><path d="M172 30 C 190 30, 190 18, 202 18"/><path d="M172 30 C 190 30, 190 46, 202 46"/></svg>
+          ${node(6, 54, fo('src', true), 'src', 'root')}${node(112, 19, fo('components', true), 'ui')}${node(112, 89, fi('index.ts'), 'index.ts')}${node(202, 7, fi('App.tsx'), 'App')}${node(202, 35, fi('Card.tsx'), 'Card')}</div></div>`,
+    },
+    {
+      title: 'See changes live',
+      text: 'When a file is added or edited, it lights up and gets a badge, and its folders get a dot so you can find it. Badges fade after a while (you can set how long in Settings). Next time you open the project, the Activity panel lists everything that changed while FolderMap was closed.',
+      art: `<div class="t-pane wide">
+        ${row(0, fo('src', true), 'src', '<i class="t-dot"></i>')}
+        <div class="t-hl added">${row(1, fi('api.ts'), 'api.ts', '<span class="badge added">new · just now</span>')}</div>
+        <div class="t-hl modified">${row(1, fi('helpers.py'), 'helpers.py', '<span class="badge modified">modified · 2m ago</span>')}</div>
+        ${row(1, fi('styles.css'), 'styles.css')}
+        <div class="t-legend"><span><i class="lg" style="background:var(--added)"></i>New</span><span><i class="lg" style="background:var(--modified)"></i>Modified</span><span><i class="lg" style="background:var(--deleted)"></i>Deleted</span><span class="t-git"><b>U</b> <b class="m">M</b> git status</span></div></div>`,
+    },
+    {
+      title: 'Open and manage files',
+      text: 'Double-click a file to open it in its default app: videos in your player, images in your viewer, code in your editor. Right-click anything for more: open with VS Code or another app, create files and folders, rename, copy paths or delete.',
+      art: `<div class="t-menu-wrap"><div class="t-pane narrow">${row(0, fi('demo.mp4'), 'demo.mp4')}<div class="t-hl sel">${row(0, fi('index.html'), 'index.html')}</div>${row(0, fi('photo.png'), 'photo.png')}</div>
+        <div class="t-menu"><div>Open with default app</div><div class="h">Open with</div><div>VS Code</div><div>Choose another app…</div><hr><div>New file…</div><div>New folder…</div><div>Rename… <kbd>F2</kbd></div><div>Delete <kbd>Del</kbd></div></div></div>`,
+    },
+    {
+      title: 'Panels and shortcuts',
+      text: 'The side panel stays out of the way until you need it. Select a file and press Space for its details and a preview. Almost everything has a shortcut, and F1 lists them all.',
+      art: `<div class="t-keys">
+        <span>Show or hide the side panel</span><span>${k('Ctrl+B')}</span>
+        <span>Details and preview of the selected file</span><span>${k('Space')}</span>
+        <span>Activity: what changed</span><span>${k('Ctrl+Shift+A')}</span>
+        <span>Stats: file types and sizes</span><span>${k('Ctrl+Shift+I')}</span>
+        <span>Search</span><span>${k('Ctrl+F')}</span>
+        <span>All keyboard shortcuts</span><span>${k('F1')}</span></div>`,
+    },
+  ];
+}
+function showTour() {
+  const steps = tourSteps();
+  let i = 0;
+  if (!S.settings.tourSeen) window.fm.saveSettings({ tourSeen: true }).then((s) => (S.settings = s));
+  modal('', (box, close) => {
+    box.classList.add('tour');
+    const draw = () => {
+      const st = steps[i], last = i === steps.length - 1;
+      box.innerHTML = `<div class="t-art">${st.art}</div>
+        <div class="t-body"><div class="t-step">Step ${i + 1} of ${steps.length}</div><h3>${st.title}</h3><p>${st.text}</p></div>
+        <div class="t-foot"><div class="t-dots">${steps.map((_, j) => `<i class="${j === i ? 'on' : ''}" data-j="${j}"></i>`).join('')}</div>
+          ${last ? '' : '<button class="btn ghost" id="tSkip">Skip</button>'}${i ? '<button class="btn" id="tBack">Back</button>' : ''}
+          <button class="btn primary" id="tNext">${last ? 'Get started' : 'Next'}</button></div>`;
+      box.querySelector('#tNext').onclick = () => (last ? finish() : go(i + 1));
+      box.querySelector('#tBack')?.addEventListener('click', () => go(i - 1));
+      box.querySelector('#tSkip')?.addEventListener('click', finish);
+      box.querySelectorAll('.t-dots i').forEach((d) => (d.onclick = () => go(+d.dataset.j)));
+      box.querySelector('#tNext').focus();
+    };
+    const go = (j) => { i = Math.max(0, Math.min(steps.length - 1, j)); draw(); };
+    const onKey = (e) => {
+      if ($('#modal').classList.contains('hidden')) return document.removeEventListener('keydown', onKey, true);
+      if (e.key === 'ArrowRight') { e.preventDefault(); go(i + 1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); go(i - 1); }
+    };
+    const finish = () => { document.removeEventListener('keydown', onKey, true); close(); };
+    if (S.tourKey) document.removeEventListener('keydown', S.tourKey, true);
+    S.tourKey = onKey;
+    document.addEventListener('keydown', onKey, true);
+    draw();
+  });
+}
+
 $('#btnKeys').onclick = showKeys;
+$('#btnTour').onclick = (e) => { e.preventDefault(); showTour(); };
 function updateStatus() {
   const live = $('#stLive');
   live.classList.toggle('off', !S.live);
@@ -1067,4 +1163,5 @@ $('#btnSettings').onclick = async () => {
   window.fm.onSinceLast((s) => { S.since = s; if (s.added.length + s.removed.length + s.modified.length) S.unseen += 1; renderActivity(); });
   const start = await window.fm.startupPath();
   if (start) openProject(start);
+  if (!S.settings.tourSeen) showTour();
 })();
