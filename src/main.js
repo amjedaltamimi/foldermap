@@ -22,6 +22,7 @@ const DEFAULT_SETTINGS = {
   customApps: [],          // [{ name, path }]
   recent: [],              // recently opened project paths
   view: 'tree',
+  autoUpdate: true,        // check GitHub for a new version at startup
 };
 
 let settings = loadSettings();
@@ -438,6 +439,51 @@ function registerIpc() {
   ipcMain.handle('clone-cancel', () => { if (clone.proc) { clone.cancelled = true; clone.proc.kill(); } });
   ipcMain.handle('path-exists', (_e, p) => fs.existsSync(p));
   ipcMain.handle('clone-default-parent', () => (settings.cloneParent && fs.existsSync(settings.cloneParent) ? settings.cloneParent : app.getPath('desktop')));
+
+  // ---- map export: the renderer draws the image, main picks where it goes and writes it
+  let exportTarget = null;
+  ipcMain.handle('pick-export-path', async (_e, baseName) => {
+    const r = await dialog.showSaveDialog(win, {
+      title: 'Export map',
+      defaultPath: path.join(app.getPath('pictures'), (baseName || 'map').replace(/[\\/:*?"<>|]/g, '_') + '-map.png'),
+      filters: [{ name: 'PNG image', extensions: ['png'] }, { name: 'SVG image', extensions: ['svg'] }],
+    });
+    exportTarget = r.canceled ? null : r.filePath;
+    return exportTarget;
+  });
+  ipcMain.handle('write-export', async (_e, filePath, data, isBase64) => {
+    if (!exportTarget || filePath !== exportTarget) throw new Error('Pick where to save the image first');
+    exportTarget = null;
+    await fsp.writeFile(filePath, isBase64 ? Buffer.from(data, 'base64') : data);
+  });
+  // icons are inlined into the exported SVG; only files that ship with the app can be read
+  ipcMain.handle('icon-data', async (_e, urls) => {
+    const appDir = path.resolve(__dirname, '..');
+    const out = {};
+    for (const u of urls.slice(0, 2000)) {
+      try {
+        const p = path.resolve(require('url').fileURLToPath(u));
+        if (!p.startsWith(appDir + path.sep) || !/\.(svg|png)$/i.test(p)) continue;
+        const mime = p.toLowerCase().endsWith('.svg') ? 'image/svg+xml' : 'image/png';
+        out[u] = `data:${mime};base64,` + (await fsp.readFile(p)).toString('base64');
+      } catch {}
+    }
+    return out;
+  });
+
+  ipcMain.handle('app-version', () => app.getVersion());
+  ipcMain.handle('update-check', () => checkForUpdates());
+  ipcMain.handle('update-download', async () => {
+    if (isPortable) return shell.openExternal(RELEASES_URL);
+    const u = getUpdater(); if (!u) return;
+    sendUpdate({ state: 'downloading', percent: 0 });
+    await u.downloadUpdate();
+  });
+  ipcMain.handle('update-install', () => {
+    const u = getUpdater();
+    if (u && update.state === 'ready') setImmediate(() => { saveSnapshot(); u.quitAndInstall(false, true); });
+  });
+
   ipcMain.handle('pick-clone-parent', async (_e, current) => {
     const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], title: 'Where should the repository go?', defaultPath: current || undefined });
     return r.canceled ? null : r.filePaths[0];
@@ -489,6 +535,37 @@ function registerIpc() {
 }
 
 // ---------------------------------------------------------------- window
+// ---------------------------------------------------------------- updates (GitHub Releases)
+// The installed version downloads and installs updates itself. The portable version can't replace
+// its own .exe, so it only says that a new version exists and opens the download page.
+const RELEASES_URL = 'https://github.com/amjedaltamimi/foldermap/releases/latest';
+const isPortable = !!process.env.PORTABLE_EXECUTABLE_DIR;
+const update = { state: 'idle', version: null, percent: 0, error: null };
+let updater = null;
+function sendUpdate(patch) {
+  Object.assign(update, patch);
+  send('update-state', { ...update, portable: isPortable, current: app.getVersion() });
+}
+function getUpdater() {
+  if (updater || !app.isPackaged) return updater;
+  updater = require('electron-updater').autoUpdater;
+  updater.autoDownload = false;
+  updater.autoInstallOnAppQuit = true;
+  updater.on('checking-for-update', () => sendUpdate({ state: 'checking', error: null }));
+  updater.on('update-available', (i) => sendUpdate({ state: 'available', version: i.version }));
+  updater.on('update-not-available', () => sendUpdate({ state: 'latest' }));
+  updater.on('download-progress', (p) => sendUpdate({ state: 'downloading', percent: Math.round(p.percent) }));
+  updater.on('update-downloaded', (i) => sendUpdate({ state: 'ready', version: i.version }));
+  updater.on('error', (e) => sendUpdate({ state: 'error', error: String(e?.message || e).split('\n')[0] }));
+  return updater;
+}
+async function checkForUpdates() {
+  const u = getUpdater();
+  if (!u) return sendUpdate({ state: 'dev' });
+  if (['downloading', 'ready'].includes(update.state)) return sendUpdate({});
+  try { await u.checkForUpdates(); } catch (e) { sendUpdate({ state: 'error', error: String(e?.message || e).split('\n')[0] }); }
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1400,
@@ -519,6 +596,7 @@ function createWindow() {
 app.whenReady().then(() => {
   registerIpc();
   createWindow();
+  if (settings.autoUpdate !== false) setTimeout(checkForUpdates, 5000);
 });
 app.on('window-all-closed', async () => {
   await closeProject();

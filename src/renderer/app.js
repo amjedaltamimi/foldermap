@@ -524,6 +524,113 @@ $('#mapDir').onclick = () => setMapDir(mapDir() === 'v' ? 'h' : 'v');
 $('#mapZoomIn').onclick = () => zoomAt(1.25, mapEl.clientWidth / 2, mapEl.clientHeight / 2);
 $('#mapZoomOut').onclick = () => zoomAt(0.8, mapEl.clientWidth / 2, mapEl.clientHeight / 2);
 $('#mapCenter').onclick = () => S.selected != null && centerOn(S.selected);
+// ------------------------------------------------------------------ export the map as PNG / SVG
+// Rebuilds the visible map as a standalone SVG (boxes, links, icons, badges), then rasterises it for PNG.
+async function exportMap() {
+  if (!S.root) return;
+  if (S.view !== 'map') { setView('map'); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }
+  const file = await window.fm.pickExportPath(S.rootNode?.name || 'project');
+  if (!file) return;
+  try {
+    const svg = await buildMapSvg();
+    if (/\.svg$/i.test(file)) await window.fm.writeExport(file, svg.text, false);
+    else await window.fm.writeExport(file, await svgToPngBase64(svg), true);
+    toast('Map exported ✓', 'ok');
+  } catch (e) { toast('Could not export the map: ' + (e.message || e), 'err'); }
+}
+async function buildMapSvg() {
+  const PAD = 40;
+  const nodes = [...$('#mapNodes').children];
+  const bb = mapState.bbox;
+  const ox = PAD - bb.minX, oy = PAD - bb.minY;
+  const W = Math.ceil(bb.w + PAD * 2), H = Math.ceil(bb.h + PAD * 2);
+  const icons = await window.fm.iconData([...new Set(nodes.map((n) => n.querySelector('img')?.src).filter(Boolean))]);
+  const ctx = document.createElement('canvas').getContext('2d');
+  const fit = (text, font, max) => {
+    ctx.font = font;
+    if (ctx.measureText(text).width <= max) return text;
+    while (text.length > 1 && ctx.measureText(text + '…').width > max) text = text.slice(0, -1);
+    return text + '…';
+  };
+  const x = (v) => Math.round(v * 10) / 10;
+  let body = '';
+  for (const el of nodes) {
+    const p = mapState.pos.get(el.dataset.r); if (!p) continue;
+    const cs = getComputedStyle(el);
+    const nx = p.x + ox, ny = p.y - el.offsetHeight / 2 + oy, w = el.offsetWidth, h = el.offsetHeight;
+    const border = el.classList.contains('sel') && !el.classList.contains('added') && !el.classList.contains('modified')
+      ? (el.classList.contains('root') ? '#4f6fe0' : '#2d3345') : cs.borderTopColor;
+    body += `<g opacity="${cs.opacity}">`;
+    if (el.classList.contains('added')) body += `<rect x="${x(nx - 3)}" y="${x(ny - 3)}" width="${w + 6}" height="${h + 6}" rx="11" fill="none" stroke="rgba(63,214,138,.25)" stroke-width="4"/>`;
+    body += `<rect x="${x(nx + .5)}" y="${x(ny + .5)}" width="${w - 1}" height="${h - 1}" rx="8" fill="${cs.backgroundColor}" stroke="${border}"/>`;
+    for (const c of el.children) {
+      if (c.classList.contains('tg')) continue;
+      const cx = nx + c.offsetLeft, cy = ny + c.offsetTop, cw = c.offsetWidth, ch = c.offsetHeight;
+      if (c.tagName === 'IMG') { if (icons[c.src]) body += `<image x="${x(cx)}" y="${x(cy)}" width="${cw}" height="${ch}" href="${icons[c.src]}"/>`; continue; }
+      const st = getComputedStyle(c);
+      if (st.backgroundColor !== 'rgba(0, 0, 0, 0)') {
+        const bw = parseFloat(st.borderTopWidth) || 0;
+        body += `<rect x="${x(cx + bw / 2)}" y="${x(cy + bw / 2)}" width="${x(cw - bw)}" height="${x(ch - bw)}" rx="${parseFloat(st.borderTopLeftRadius) || 0}" fill="${st.backgroundColor}"${bw ? ` stroke="${st.borderTopColor}" stroke-width="${bw}"` : ''}/>`;
+      }
+      const font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+      const padL = parseFloat(st.paddingLeft) || 0, padR = parseFloat(st.paddingRight) || 0;
+      const text = fit(c.textContent, font, cw - padL - padR + 1);
+      const deco = st.textDecorationLine.includes('line-through') ? ' text-decoration="line-through"' : '';
+      body += `<text x="${x(cx + padL)}" y="${x(cy + ch / 2)}" dominant-baseline="central" fill="${st.color}" font-family="${esc(st.fontFamily)}" font-size="${st.fontSize}" font-weight="${st.fontWeight}"${deco}>${esc(text)}</text>`;
+    }
+    body += '</g>';
+  }
+  const links = [...$('#mapLinks').children].map((l) => {
+    const hot = l.classList.contains('hot');
+    return `<path d="${l.getAttribute('d')}" fill="none" stroke="${hot ? 'rgba(63,214,138,.65)' : '#39405a'}" stroke-width="${hot ? 2 : 1.5}"/>`;
+  }).join('');
+  const text = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`
+    + `<rect width="100%" height="100%" fill="#0f1117"/><g transform="translate(${x(ox)},${x(oy)})">${links}</g>${body}</svg>`;
+  return { text, W, H };
+}
+async function svgToPngBase64({ text, W, H }) {
+  const scale = Math.max(0.25, Math.min(2, 16000 / Math.max(W, H), Math.sqrt(200e6 / (W * H)) ));
+  const img = new Image();
+  img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(text)));
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = Math.round(W * scale); c.height = Math.round(H * scale);
+  const g = c.getContext('2d');
+  g.scale(scale, scale);
+  g.drawImage(img, 0, 0, W, H);
+  return c.toDataURL('image/png').split(',')[1];
+}
+$('#mapExport').onclick = exportMap;
+// ------------------------------------------------------------------ updates
+// A small card under the top bar: "new version available" → download progress → "restart to update".
+S.update = { manual: false, dismissed: null };
+function renderUpdate(u) {
+  const card = $('#updateCard');
+  if (S.update.manual && ['latest', 'error', 'dev'].includes(u.state)) {
+    S.update.manual = false;
+    if (u.state === 'latest') toast(`You have the latest version (${u.current}) ✓`, 'ok');
+    else if (u.state === 'dev') toast('Updates are checked in the installed app only');
+    else toast("Couldn't check for updates: " + u.error, 'err');
+  }
+  const show = ['available', 'downloading', 'ready'].includes(u.state) && S.update.dismissed !== u.state + u.version;
+  card.classList.toggle('hidden', !show);
+  if (!show) return;
+  if (u.state === 'available') {
+    card.innerHTML = `<b>FolderMap ${esc(u.version)} is available</b><span>You have ${esc(u.current)}.</span>
+      <div class="u-btns"><button class="btn primary small" id="uGo">${u.portable ? 'Download' : 'Download and install'}</button><button class="btn ghost small" id="uLater">Later</button></div>`;
+    card.querySelector('#uGo').onclick = () => window.fm.updateDownload();
+  } else if (u.state === 'downloading') {
+    card.innerHTML = `<b>Downloading update… ${u.percent}%</b><div class="pbar"><i style="width:${u.percent}%"></i></div>`;
+  } else {
+    card.innerHTML = `<b>Update ready</b><span>Restart FolderMap to finish installing ${esc(u.version)}.</span>
+      <div class="u-btns"><button class="btn primary small" id="uGo">Restart now</button><button class="btn ghost small" id="uLater">Later</button></div>`;
+    card.querySelector('#uGo').onclick = () => window.fm.updateInstall();
+  }
+  card.querySelector('#uLater')?.addEventListener('click', () => { S.update.dismissed = u.state + u.version; card.classList.add('hidden'); });
+}
+window.fm.onUpdate(renderUpdate);
+
+
 
 // ------------------------------------------------------------------ selection, toggling, views
 function select(rel, scroll) {
@@ -815,7 +922,7 @@ const SHORTCUTS = [
   ['Expand all / Collapse all', 'Ctrl+E / Ctrl+Shift+E'], ['Move between items', '↑ ↓ ← →'], ['First / last item', 'Home / End'],
   ['Open file / toggle folder', 'Enter'], ['Open in VS Code', 'Ctrl+Enter'], ['Show in File Explorer', 'Ctrl+Shift+R'],
   ['Rename', 'F2'], ['Delete to Recycle Bin', 'Delete'], ['Copy full / relative path', 'Ctrl+C / Ctrl+Shift+C'],
-  ['New file / New folder', 'Ctrl+N / Ctrl+Shift+N'], ['Fit / zoom in / zoom out the map', 'Ctrl+0 / Ctrl+= / Ctrl+-'],
+  ['New file / New folder', 'Ctrl+N / Ctrl+Shift+N'], ['Fit / zoom in / zoom out the map', 'Ctrl+0 / Ctrl+= / Ctrl+-'], ['Export map as PNG / SVG', 'Ctrl+Shift+S'],
   ['Refresh project', 'F5'], ['Full screen', 'F11'], ['Settings', 'Ctrl+,'], ['This list', 'F1'],
 ];
 function showKeys() {
@@ -949,6 +1056,7 @@ document.addEventListener('keydown', (e) => {
   if (e.ctrlKey && key === 'e') { e.preventDefault(); e.shiftKey ? collapseAll() : $('#btnExpand').click(); return; }
   if (e.ctrlKey && e.shiftKey && key === 'a') { e.preventDefault(); openTab('activity'); return; }
   if (e.ctrlKey && e.shiftKey && key === 'i') { e.preventDefault(); openTab('stats'); return; }
+  if (e.ctrlKey && e.shiftKey && key === 's') { e.preventDefault(); exportMap(); return; }
   if (e.ctrlKey && key === 'l') { e.preventDefault(); setMapDir(mapDir() === 'v' ? 'h' : 'v'); return; }
   if (e.ctrlKey && key === '0') { e.preventDefault(); if (S.view === 'map') fitMap(); return; }
   if (e.ctrlKey && (key === '=' || key === '+')) { e.preventDefault(); if (S.view === 'map') $('#mapZoomIn').click(); return; }
@@ -1116,13 +1224,16 @@ $('#btnSettings').onclick = async () => {
     <div class="row-f"><label>How many minutes the "new / modified" badge stays on a file</label><input type="number" id="sBadge" min="1" max="1440" value="${s.badgeMinutes}"></div>
     <div class="row-f inline"><input type="checkbox" id="sReveal" ${s.autoReveal ? 'checked' : ''}><label for="sReveal">Expand folders automatically to reveal new files</label></div>
     <div class="row-f inline"><input type="checkbox" id="sSince" ${s.showSinceLast ? 'checked' : ''}><label for="sSince">When opening a project, show what changed since last time</label></div>
+    <div class="row-f inline"><input type="checkbox" id="sUpdate" ${s.autoUpdate !== false ? 'checked' : ''}><label for="sUpdate">Check for updates when FolderMap starts</label><button class="btn small" id="sCheck" style="margin-left:auto">Check now</button></div>
     <div class="row-f"><label>Ignored folders and files (one name per line). They appear dimmed, without their contents.</label><textarea id="sIgnore" rows="5">${esc(s.ignore.join('\n'))}</textarea></div>
     <div class="sec-title">Apps found on this computer</div>${appsList(detected.filter((a) => a.kind !== 'custom')) || '<div class="note">No known apps found</div>'}
     <div class="sec-title">Your apps (shown in the "Open with" menu)</div><div id="customList"></div>
     <button class="btn small" id="addApp">+ Add app</button>
+    <div class="note" style="margin-top:14px">FolderMap ${esc(await window.fm.appVersion())}</div>
     <div class="btns"><button class="btn primary" id="sSave">Save</button><button class="btn" id="sCancel">Cancel</button></div>`, (box, close) => {
+    box.querySelector('#sCheck').onclick = () => { S.update.manual = true; S.update.dismissed = null; window.fm.updateCheck(); };
     const drawCustom = () => {
-      box.querySelector('#customList').innerHTML = appsList(custom.map((c) => ({ ...c, rm: true }))) || '<div class="note">None yet. Add VLC or your favourite editor, for example.</div>';
+      box.querySelector('#customList').innerHTML = appsList(custom.map((c) => ({ ...c, rm: true }))) || '<div class="note">None yet. Add any app you like, Photoshop or another editor for example.</div>';
       box.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { custom.splice(+b.dataset.rm, 1); drawCustom(); }));
     };
     drawCustom();
@@ -1139,6 +1250,7 @@ $('#btnSettings').onclick = async () => {
         badgeMinutes: Math.max(1, +box.querySelector('#sBadge').value || 10),
         autoReveal: box.querySelector('#sReveal').checked,
         showSinceLast: box.querySelector('#sSince').checked,
+        autoUpdate: box.querySelector('#sUpdate').checked,
         ignore, customApps: custom,
       });
       S.apps = await window.fm.detectApps();

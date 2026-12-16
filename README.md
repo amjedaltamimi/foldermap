@@ -29,6 +29,8 @@ See how your codebase is organised, as a tree or a mind map, and watch files app
 - **Git aware.** See each file's status (M / U / A / D) and the current branch.
 - **Preview panel.** Code (with line numbers), images, video, audio and PDF, plus per-folder stats by file type.
 - **Search, keyboard shortcuts and a collapsible side panel** so the map gets the whole screen.
+- **Export the map.** Save the map as a high-resolution PNG or a scalable SVG (Ctrl+Shift+S), ready for docs, slides or a README.
+- **Automatic updates.** The installed app checks GitHub for a new version at startup and installs it in one click. The portable version tells you when a new one is out.
 - **Built-in walkthrough.** A short guided tour on first launch; reopen it any time from the welcome screen or the shortcuts list (F1).
 - **Lightweight.** Only visible rows are rendered, changes are batched, and heavy folders like `node_modules` and `.git` are not watched.
 
@@ -80,6 +82,16 @@ npm run dist
 ```
 
 The installer and portable `.exe` are written to `dist/`.
+
+### Publishing a release
+
+Releases are built by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)):
+
+1. Bump `version` in `package.json` (for example `npm version 1.2.0 --no-git-tag-version`).
+2. Optionally write the release notes in `docs/release-notes/v1.2.0.md`.
+3. Commit, then push a matching tag: `git tag v1.2.0 && git push origin main v1.2.0`.
+
+The workflow builds the installer and the portable version on Windows and publishes the release, including `latest.yml`, which installed copies use to update themselves.
 
 ## Usage
 

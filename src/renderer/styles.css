@@ -292,6 +292,11 @@ input:focus, textarea:focus { border-color: var(--accent); }
 .t-keys span:nth-child(2n) { text-align: right; }
 .app-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--bg3); border-radius: 7px; margin: 4px 0; font-size: 12px; }
 .app-item .p { color: var(--faint); direction: ltr; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.update-card { position: fixed; top: 60px; right: 16px; z-index: 150; width: 300px; background: #1d2230; border: 1px solid var(--line2); border-left: 3px solid var(--accent); border-radius: 10px; padding: 12px 14px; box-shadow: 0 12px 30px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.update-card span { color: var(--dim); }
+.update-card .u-btns { display: flex; gap: 6px; margin-top: 8px; }
+.update-card .pbar { height: 5px; background: var(--bg3); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.update-card .pbar i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
 .toasts { position: fixed; right: 16px; bottom: 40px; display: flex; flex-direction: column; gap: 8px; z-index: 200; }
 .toast { background: #1d2230; border: 1px solid var(--line2); border-left: 3px solid var(--accent); border-radius: 8px; padding: 9px 14px; box-shadow: 0 8px 22px rgba(0,0,0,.45); max-width: 420px; animation: tin .2s ease-out; }
 .toast.err { border-left-color: var(--deleted); }

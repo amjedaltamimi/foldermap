@@ -1,6 +1,6 @@
 {
   "name": "foldermap",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A live, visual map of any project's folder structure: tree and mind-map views, real-time change badges, 1200+ file icons, GitHub cloning.",
   "main": "src/main.js",
   "scripts": {
@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "chokidar": "^3.6.0",
+    "electron-updater": "^6.8.11",
     "material-icon-theme": "^5.41.0"
   },
   "productName": "FolderMap",
@@ -51,7 +52,14 @@
     },
     "portable": {
       "artifactName": "FolderMap-Portable-${version}.exe"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "amjedaltamimi",
+        "repo": "foldermap"
+      }
+    ]
   },
   "keywords": [
     "electron",

@@ -1,6 +1,5 @@
 node_modules/
 dist/
-dist-next/
-dist-old/
+dist-*/
 *.log
 docs/social/
